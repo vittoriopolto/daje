@@ -20,7 +20,7 @@ def elenco(request):
 
 @solo_trainer
 def nuova(request):
-    if not request.user.ruolo_utente and not request.user.atleti_attivi().exists():
+    if not request.user.ruolo_atleta and not request.user.atleti_attivi().exists():
         messages.error(request, "Prima aggiungi un atleta: poi puoi creare le sue schede.")
         return redirect("atleti")
     form = SchedaForm(

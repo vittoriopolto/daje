@@ -3,8 +3,8 @@
 {% block contenuto %}
 <div><h1>{{ esercizio }}</h1><p class="tenue">{% if esercizio.cardio %}Cardio{% else %}{{ esercizio.muscoli.all|join:", " }}{% endif %}{% if esercizio.macchina %}<br>Attrezzo: {{ esercizio.macchina }}{% endif %}</p></div>
 {% if esercizio.gif %}<img class="gif" style="max-height:320px" src="{{ esercizio.gif.url }}" alt="Esecuzione di {{ esercizio }}">{% endif %}
-{% if modificabile %}<a class="btn" href="{% url 'esercizio_modifica' esercizio.pk %}">Modifica esercizio o GIF</a>{% endif %}
-{% if user.ruolo_utente %}<form method="post" class="modulo riquadro">{% csrf_token %}
+{% if user.ruolo_trainer or user.is_staff %}<a class="btn" href="{% url 'esercizio_modifica' esercizio.pk %}">Modifica esercizio o GIF</a>{% endif %}
+{% if user.ruolo_atleta %}<form method="post" class="modulo riquadro">{% csrf_token %}
   <h2>Il tuo preset</h2>
   {% for campo in form %}{% include "pezzi/passi.html" %}{% endfor %}
   <button class="btn pieno">Salva preset</button>

@@ -19,9 +19,9 @@ Test: `python manage.py test` (l'utente del database deve poter creare database)
 ## Come è fatta
 
 - **Backoffice** (`/backoffice/`): catalogo comune di esercizi con muscoli e GIF, tipi di attività, utenti.
-- **Accessi**: ogni persona può essere utente (lancia le schede), trainer (le crea) o entrambi. Si accendono dal backoffice; le regole sono in `allenamenti/permessi.py`.
-- **Atleti**: il trainer aggiunge chi segue con il nome utente e crea le sue schede. Vede i preset, non gli allenamenti.
-- **Esercizi**: ogni trainer può aggiungerne al catalogo comune e modificare i propri; chi è staff li modifica tutti.
+- **Ruoli**: ogni persona può essere admin (backoffice), atleta (lancia le schede) e trainer (le crea), anche insieme. Si accendono dal backoffice; le regole sono in `allenamenti/permessi.py`.
+- **Atleti**: il trainer aggiunge chi segue con il nome utente e crea le sue schede. Vede i preset e, in sola lettura, gli allenamenti svolti.
+- **Esercizi**: il catalogo è unico e condiviso; ogni trainer e ogni admin può aggiungerne e modificarli.
 - **Preset**: peso, serie, ripetizioni, durata e livello di ogni utente per ogni esercizio.
 - **Schede**: full (riscaldamento, funzionale, cardio) o funzionali. I valori lasciati vuoti seguono il preset.
 - **Live**: all'avvio i valori vengono copiati nell'allenamento, poi si segnano inizio e fine di ogni esercizio.

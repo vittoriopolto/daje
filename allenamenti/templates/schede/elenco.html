@@ -2,10 +2,10 @@
 {% block titolo %}Schede{% endblock %}
 {% block contenuto %}
 <div class="testata"><h1>Schede</h1>{% if user.ruolo_trainer %}<a class="btn pieno" href="{% url 'scheda_nuova' %}">Nuova scheda</a>{% endif %}</div>
-{% if user.ruolo_utente %}<section class="pila">{% if atleti %}<h2>Le mie</h2>{% endif %}
+{% if user.ruolo_atleta %}<section class="pila">{% if atleti %}<h2>Le mie</h2>{% endif %}
 <div class="griglia">{% for s in schede %}{% include "pezzi/scheda_riga.html" %}
 {% empty %}<p class="vuoto">{% if user.ruolo_trainer %}Una scheda è un allenamento già pronto da lanciare. Può essere full (riscaldamento, funzionale e cardio) oppure funzionale, dedicata a un gruppo di muscoli.{% else %}Non hai ancora schede: te le prepara il tuo trainer. Il tuo nome utente è {{ user.username }}.{% endif %}</p>{% endfor %}</div></section>{% endif %}
 {% for a in atleti %}<section class="pila"><div class="testata"><h2>{{ a.nome }}</h2><a class="btn sec" href="{% url 'scheda_nuova' %}?per={{ a.pk }}" aria-label="Nuova scheda per {{ a.nome }}">+ Scheda</a></div>
 <div class="griglia">{% for s in a.schede_mie %}{% include "pezzi/scheda_riga.html" %}{% empty %}<p class="vuoto">Ancora nessuna scheda.</p>{% endfor %}</div></section>
-{% empty %}{% if user.ruolo_trainer and not user.ruolo_utente %}<p class="vuoto">Per creare una scheda ti serve un atleta. <a href="{% url 'atleti' %}">Aggiungi il primo</a>.</p>{% endif %}{% endfor %}
+{% empty %}{% if user.ruolo_trainer and not user.ruolo_atleta %}<p class="vuoto">Per creare una scheda ti serve un atleta. <a href="{% url 'atleti' %}">Aggiungi il primo</a>.</p>{% endif %}{% endfor %}
 {% endblock %}

@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 {% block titolo %}Atleti{% endblock %}{% block classe %}stretta{% endblock %}
 {% block contenuto %}
-<div><h1>Atleti</h1><p class="tenue">Le persone che segui. Crei le loro schede e vedi i loro preset, non i loro allenamenti.</p></div>
+<div><h1>Atleti</h1><p class="tenue">Le persone che segui. Scegline una per vedere gli allenamenti che ha fatto.</p></div>
+<div class="pila">{% for a in atleti %}
+<a class="riga" href="{% url 'atleta' a.pk %}"><span class="punto c-menta" aria-hidden="true"></span>
+  <div class="corpo"><h3>{{ a.nome }}</h3><small>{{ a.username }}, {{ a.schede_mie|length }} sched{{ a.schede_mie|length|pluralize:"a,e" }}</small></div></a>
+{% empty %}<p class="vuoto">Ancora nessun atleta. Chiedi il nome utente alla persona che segui e aggiungila qui sotto.</p>{% endfor %}</div>
 <form method="post" class="modulo riquadro">{% csrf_token %}
+  <h2>Aggiungi un atleta</h2>
   {% include "pezzi/campo.html" with campo=form.username %}
   <button class="btn pieno">Aggiungi atleta</button>
 </form>
-<div class="pila">{% for a in atleti %}
-<div class="riga"><span class="punto c-menta" aria-hidden="true"></span>
-  <div class="corpo"><h3>{{ a.nome }}</h3><small>{{ a.username }}, {{ a.schede_mie|length }} sched{{ a.schede_mie|length|pluralize:"a,e" }}</small></div>
-  <a class="btn sec" href="{% url 'scheda_nuova' %}?per={{ a.pk }}" aria-label="Nuova scheda per {{ a.nome }}">+ Scheda</a>
-  <form method="post" action="{% url 'atleta_togli' a.pk %}" data-conferma="Non seguire più {{ a.nome }}? Le schede già create restano nel suo account, ma non potrai più modificarle." data-si="Sì, togli">{% csrf_token %}<button class="btn icona" aria-label="Togli {{ a.nome }}">×</button></form></div>
-{% empty %}<p class="vuoto">Ancora nessun atleta. Chiedi il nome utente alla persona che segui e aggiungila qui sopra.</p>{% endfor %}</div>
 {% endblock %}

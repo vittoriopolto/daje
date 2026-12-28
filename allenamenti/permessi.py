@@ -1,4 +1,7 @@
-"""Chi può fare cosa: utente si allena, trainer prepara le schede. Una persona può essere entrambi."""
+"""Chi può fare cosa: l'atleta si allena, il trainer prepara le schede, l'admin ha il backoffice.
+
+Ogni persona può avere più ruoli insieme.
+"""
 
 from functools import wraps
 
@@ -18,6 +21,6 @@ def _richiede(controllo):
     return decoratore
 
 
-solo_utente = _richiede(lambda u: u.ruolo_utente)
+solo_atleta = _richiede(lambda u: u.ruolo_atleta)
 solo_trainer = _richiede(lambda u: u.ruolo_trainer)
 gestisce_catalogo = _richiede(lambda u: u.ruolo_trainer or u.is_staff)

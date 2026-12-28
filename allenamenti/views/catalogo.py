@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
 from ..forms import EsercizioForm, form_valori
@@ -39,7 +38,7 @@ def dettaglio(request, pk):
         .order_by("-inizio")[:8]
     )
     return render(
-        request, "esercizi/dettaglio.html", {"esercizio": esercizio, "modificabile": esercizio.modificabile_da(request.user), "form": form, "ultimi": ultimi}
+        request, "esercizi/dettaglio.html", {"esercizio": esercizio, "form": form, "ultimi": ultimi}
     )
 
 
@@ -62,6 +61,4 @@ def nuovo(request):
 @gestisce_catalogo
 def modifica(request, pk):
     esercizio = get_object_or_404(Esercizio, pk=pk)
-    if not esercizio.modificabile_da(request.user):
-        raise PermissionDenied
     return _form_esercizio(request, esercizio, "«{}» aggiornato.")

@@ -7,17 +7,18 @@ from .models import Esercizio, Muscolo, TipoAttivita, Utente
 
 @admin.register(Utente)
 class UtenteAdmin(UserAdmin):
-    list_display = ["username", "first_name", "ruolo_utente", "ruolo_trainer", "is_staff"]
-    list_editable = ["ruolo_utente", "ruolo_trainer"]
-    list_filter = ["ruolo_utente", "ruolo_trainer", *UserAdmin.list_filter]
+    list_display = ["username", "first_name", "is_staff", "ruolo_atleta", "ruolo_trainer"]
+    list_editable = ["is_staff", "ruolo_atleta", "ruolo_trainer"]
+    list_filter = ["is_staff", "ruolo_atleta", "ruolo_trainer", "is_active"]
     fieldsets = [
         UserAdmin.fieldsets[0],
-        ("Accessi", {"fields": ["ruolo_utente", "ruolo_trainer"]}),
-        *UserAdmin.fieldsets[1:],
+        ("Ruoli", {"fields": ["is_staff", "ruolo_atleta", "ruolo_trainer"]}),
+        ("Persona", {"fields": ["first_name", "last_name", "email", "is_active"]}),
+        ("Date", {"fields": ["last_login", "date_joined"]}),
     ]
     add_fieldsets = [
         *UserAdmin.add_fieldsets,
-        ("Accessi", {"fields": ["first_name", "ruolo_utente", "ruolo_trainer"]}),
+        ("Ruoli", {"fields": ["first_name", "is_staff", "ruolo_atleta", "ruolo_trainer"]}),
     ]
 
 

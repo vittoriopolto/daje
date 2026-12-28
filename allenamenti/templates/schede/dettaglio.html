@@ -4,7 +4,7 @@
 <div class="testata">
   <div><h1>{{ scheda.nome }}</h1><p class="tenue">{% if scheda.utente != user %}Per {{ scheda.utente.nome }}. {% elif scheda.da_trainer %}Di {{ scheda.da_trainer.nome }}. {% endif %}{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
   <div class="fila">
-    {% if scheda.utente == user and user.ruolo_utente %}<form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno">Inizia allenamento</button></form>{% endif %}
+    {% if scheda.utente == user and user.ruolo_atleta %}<form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno">Inizia allenamento</button></form>{% endif %}
     <a class="btn" href="{% url 'scheda_modifica' scheda.pk %}">Modifica</a>
     <form method="post" action="{% url 'scheda_elimina' scheda.pk %}" data-conferma="Eliminare la scheda «{{ scheda.nome }}»? Gli allenamenti già fatti restano.">{% csrf_token %}<button class="testuale">Elimina</button></form>
   </div>

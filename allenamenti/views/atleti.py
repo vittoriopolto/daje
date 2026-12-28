@@ -6,6 +6,7 @@ from django.views.decorators.http import require_POST
 from ..forms import AtletaForm
 from ..models import Scheda
 from ..permessi import solo_trainer
+from .attivita import contesto_dettaglio, pagina_storico
 
 
 def con_schede(trainer):
@@ -21,9 +22,25 @@ def elenco(request):
     form = AtletaForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
         request.user.atleti.add(form.atleta)
-        messages.success(request, f"Ora segui {form.atleta.nome}: puoi creare le sue schede.")
+        messages.success(request, f"Ora segui {form.atleta.nome}: puoi creare le sue schede e vedere i suoi allenamenti.")
         return redirect("atleti")
     return render(request, "atleti/elenco.html", {"form": form, "atleti": con_schede(request.user)})
+
+
+@solo_trainer
+def storico(request, pk):
+    """Quello che ha fatto un atleta seguito, in sola lettura."""
+    atleta = get_object_or_404(request.user.atleti_attivi(), pk=pk)
+    contesto = {"atleta": atleta, "pagina": pagina_storico(request, atleta)}
+    return render(request, "attivita/elenco.html", contesto)
+
+
+@solo_trainer
+def attivita(request, pk, attivita_pk):
+    atleta = get_object_or_404(request.user.atleti_attivi(), pk=pk)
+    conclusa = get_object_or_404(atleta.attivita.concluse().select_related("tipo"), pk=attivita_pk)
+    contesto = {"atleta": atleta, **contesto_dettaglio(conclusa)}
+    return render(request, "attivita/dettaglio.html", contesto)
 
 
 @require_POST

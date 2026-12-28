@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from .. import servizi
 from ..forms import form_valori, salva_preset
 from ..models import Esercizio, EsercizioSvolto, Sezione
-from ..permessi import solo_trainer, solo_utente
+from ..permessi import solo_trainer, solo_atleta
 from .catalogo import catalogo_per
 
 
@@ -20,14 +20,14 @@ def _avvia(request, tipo, scheda=None):
 
 
 @require_POST
-@solo_utente
+@solo_atleta
 def inizia_scheda(request, pk):
     scheda = get_object_or_404(request.user.schede, pk=pk)
     return _avvia(request, servizi.tipo_palestra(), scheda)
 
 
 @require_POST
-@solo_utente
+@solo_atleta
 @solo_trainer
 def inizia_libero(request):
     return _avvia(request, servizi.tipo_palestra())
@@ -40,7 +40,7 @@ def _in_corso(request, blocca=False):
     return attivita.first()
 
 
-@solo_utente
+@solo_atleta
 def live(request):
     attivita = _in_corso(request)
     if attivita is None:
@@ -68,7 +68,7 @@ def live(request):
     return render(request, "live/palestra.html", contesto)
 
 
-@solo_utente
+@solo_atleta
 def aggiungi(request, sezione):
     if sezione not in Sezione.values:
         raise Http404
@@ -88,7 +88,7 @@ def aggiungi(request, sezione):
 
 
 @require_POST
-@solo_utente
+@solo_atleta
 @transaction.atomic
 def azione(request, pk, azione):
     attivita = _in_corso(request, blocca=True)
@@ -121,7 +121,7 @@ def azione(request, pk, azione):
     return redirect("live")
 
 
-@solo_utente
+@solo_atleta
 def valori(request, pk):
     svolto = get_object_or_404(
         EsercizioSvolto.objects.select_related("esercizio", "attivita"),
@@ -147,7 +147,7 @@ def valori(request, pk):
     return render(request, "live/valori.html", contesto)
 
 
-@solo_utente
+@solo_atleta
 def termina(request):
     if request.method == "POST":
         with transaction.atomic():
@@ -167,7 +167,7 @@ def termina(request):
 
 
 @require_POST
-@solo_utente
+@solo_atleta
 def annulla(request):
     attivita = _in_corso(request)
     if attivita is not None:

@@ -25,11 +25,14 @@ class UtenteManager(UserManager):
 
 
 class Utente(AbstractUser):
-    ruolo_utente = models.BooleanField(
-        "accesso utente", default=True, help_text="Lancia le schede e registra gli allenamenti."
+    ruolo_atleta = models.BooleanField(
+        "atleta", default=True, help_text="Lancia le schede e registra gli allenamenti."
     )
     ruolo_trainer = models.BooleanField(
-        "accesso trainer", default=False, help_text="Crea le schede e nuovi esercizi."
+        "trainer", default=False, help_text="Crea schede ed esercizi e segue i suoi atleti."
+    )
+    is_staff = models.BooleanField(
+        "admin", default=False, help_text="Entra nel backoffice e gestisce persone e catalogo."
     )
 
     atleti = models.ManyToManyField(
@@ -44,15 +47,22 @@ class Utente(AbstractUser):
 
     def clean(self):
         super().clean()
-        if not self.ruolo_utente and not self.ruolo_trainer:
-            raise ValidationError("Accendi almeno un accesso: utente, trainer o entrambi.")
+        if not (self.is_staff or self.ruolo_atleta or self.ruolo_trainer):
+            raise ValidationError("Accendi almeno un ruolo: admin, atleta o trainer.")
+
+    def has_perm(self, perm, obj=None):
+        """Nel backoffice conta solo il ruolo admin, non i singoli permessi di Django."""
+        return self.is_active and (self.is_staff or super().has_perm(perm, obj))
+
+    def has_module_perms(self, app_label):
+        return self.is_active and (self.is_staff or super().has_module_perms(app_label))
 
     @property
     def nome(self):
         return self.first_name or self.username
 
     def atleti_attivi(self):
-        return self.atleti.filter(is_active=True, ruolo_utente=True).order_by("first_name", "username")
+        return self.atleti.filter(is_active=True, ruolo_atleta=True).order_by("first_name", "username")
 
 
 class Colore(models.TextChoices):
@@ -92,7 +102,7 @@ def valida_gif(file):
 
 
 class Esercizio(models.Model):
-    """Esercizio condiviso da tutti gli utenti, gestito dal backoffice."""
+    """Esercizio condiviso da tutti: ogni trainer può aggiungerne e correggerli."""
 
     class Tipo(models.TextChoices):
         PESI = "pesi", "Pesi"
@@ -129,10 +139,6 @@ class Esercizio(models.Model):
 
     def get_absolute_url(self):
         return reverse("esercizio", args=[self.pk])
-
-    def modificabile_da(self, utente):
-        """Il catalogo è di tutti: un trainer ritocca solo gli esercizi aggiunti da lui."""
-        return utente.is_staff or (utente.ruolo_trainer and self.creato_da_id == utente.pk)
 
     @property
     def cardio(self):

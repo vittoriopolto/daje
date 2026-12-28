@@ -12,8 +12,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
-from ..models import Scheda, Sezione, TipoAttivita
-from ..permessi import solo_utente
+from ..models import Scheda, TipoAttivita
+from ..permessi import solo_atleta
 from ..servizi import AttivitaGiaInCorso, inizia_attivita
 
 
@@ -31,8 +31,8 @@ def registrati(request):
 
 
 def oggi(request):
-    if not request.user.ruolo_utente:
-        return redirect("schede")
+    if not request.user.ruolo_atleta:
+        return redirect("schede" if request.user.ruolo_trainer else "admin:index")
     data = timezone.localdate()
     lunedi = data - timedelta(days=data.weekday())
     schede = list(request.user.schede.con_conteggio().select_related("autore").prefetch_related("muscoli"))
@@ -66,7 +66,7 @@ def oggi(request):
     return render(request, "oggi.html", contesto)
 
 
-@solo_utente
+@solo_atleta
 def nuova(request):
     form = NuovaAttivitaForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -80,16 +80,21 @@ def nuova(request):
     return render(request, "attivita/nuova.html", {"form": form, "tipi": form.fields["tipo"].queryset})
 
 
-@solo_utente
-def storico(request):
+def pagina_storico(request, atleta):
     concluse = (
-        request.user.attivita.concluse()
+        atleta.attivita.concluse()
         .select_related("tipo")
         .annotate(n=Count("svolti__fine"))
         .order_by("-inizio")
     )
-    pagina = Paginator(concluse, 30).get_page(request.GET.get("pagina"))
-    return render(request, "attivita/elenco.html", {"pagina": pagina})
+    return Paginator(concluse, 30).get_page(request.GET.get("pagina"))
+
+
+@solo_atleta
+def storico(request):
+    trainer = request.user.trainer.filter(is_active=True, ruolo_trainer=True)
+    contesto = {"pagina": pagina_storico(request, request.user), "trainer": trainer}
+    return render(request, "attivita/elenco.html", contesto)
 
 
 def _conclusa(request, pk):
@@ -98,21 +103,21 @@ def _conclusa(request, pk):
     )
 
 
-@solo_utente
-def dettaglio(request, pk):
-    attivita = _conclusa(request, pk)
+def contesto_dettaglio(attivita):
     svolti = list(attivita.svolti.select_related("esercizio"))
-    fatti = sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio)
-    contesto = {
+    return {
         "attivita": attivita,
-        "fatti": fatti,
+        "fatti": sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio),
         "saltati": [s for s in svolti if not s.fatto],
-        "sezioni": Sezione,
     }
-    return render(request, "attivita/dettaglio.html", contesto)
 
 
-@solo_utente
+@solo_atleta
+def dettaglio(request, pk):
+    return render(request, "attivita/dettaglio.html", contesto_dettaglio(_conclusa(request, pk)))
+
+
+@solo_atleta
 def modifica(request, pk):
     attivita = _conclusa(request, pk)
     form = AttivitaForm(request.POST or None, instance=attivita)
@@ -124,7 +129,7 @@ def modifica(request, pk):
 
 
 @require_POST
-@solo_utente
+@solo_atleta
 def elimina(request, pk):
     _conclusa(request, pk).delete()
     messages.success(request, "Attività eliminata.")

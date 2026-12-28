@@ -325,13 +325,13 @@ class PagineTest(Base):
 
 class RuoliTest(Base):
     def imposta(self, utente, trainer):
-        self.anna.ruolo_utente, self.anna.ruolo_trainer = utente, trainer
+        self.anna.ruolo_atleta, self.anna.ruolo_trainer = utente, trainer
         self.anna.save()
 
     def stato(self, nome, *args):
         return self.client.get(reverse(nome, args=args)).status_code
 
-    def test_solo_utente_lancia_ma_non_crea(self):
+    def test_solo_atleta_lancia_ma_non_crea(self):
         self.imposta(True, False)
         scheda = self.scheda()
         voce = VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
@@ -370,16 +370,31 @@ class RuoliTest(Base):
         nuovo = Esercizio.objects.get(nome="Arnold press")
         self.assertEqual((nuovo.creato_da, nuovo.muscoli.count()), (self.anna, 2))
         self.assertEqual(self.stato("esercizio_modifica", nuovo.pk), 200)
-        self.assertEqual(self.stato("esercizio_modifica", self.panca.pk), 403)
+        self.assertEqual(self.stato("esercizio_modifica", self.panca.pk), 200)
+        self.imposta(True, False)
+        self.assertEqual(self.stato("esercizio_modifica", nuovo.pk), 403)
 
     def test_almeno_un_accesso(self):
-        self.anna.ruolo_utente = self.anna.ruolo_trainer = False
+        self.anna.ruolo_atleta = self.anna.ruolo_trainer = False
         with self.assertRaises(ValidationError):
             self.anna.full_clean()
 
+    def test_admin(self):
+        self.assertEqual(self.stato("admin:index"), 302)
+        self.anna.is_staff = True
+        self.imposta(False, False)
+        self.anna.full_clean()
+        self.assertRedirects(self.client.get("/"), "/backoffice/")
+        self.assertNotContains(self.client.get("/esercizi/"), ">Schede<")
+        self.assertEqual(self.stato("esercizio_modifica", self.panca.pk), 200)
+        self.assertEqual(self.stato("admin:allenamenti_utente_add"), 200)
+        pagina = self.client.get(reverse("admin:allenamenti_utente_change", args=[self.bruno.pk]))
+        self.assertContains(pagina, "ruolo_trainer")
+        self.assertEqual(self.client.get(reverse("admin:allenamenti_utente_changelist")).status_code, 200)
+
     def test_superuser_ha_entrambi(self):
         capo = Utente.objects.create_superuser("capo", password="x")
-        self.assertTrue(capo.ruolo_utente and capo.ruolo_trainer)
+        self.assertTrue(capo.ruolo_atleta and capo.ruolo_trainer)
 
 
 class TrainerTest(Base):
@@ -399,7 +414,7 @@ class TrainerTest(Base):
         ]:
             self.assertContains(self.posta("atleti", username=nome), errore)
 
-    def test_solo_utente_non_ha_atleti(self):
+    def test_solo_atleta_non_ha_atleti(self):
         self.client.force_login(self.bruno)
         self.assertEqual(self.client.get("/atleti/").status_code, 403)
         self.assertNotContains(self.client.get("/"), "Atleti")
@@ -439,8 +454,32 @@ class TrainerTest(Base):
         self.assertNotContains(self.client.get("/schede/"), "Forza")
         self.assertEqual(self.client.get(scheda.get_absolute_url()).status_code, 404)
 
+    def test_allenamenti_dell_atleta_in_sola_lettura(self):
+        self.client.force_login(self.bruno)
+        self.posta("attivita_nuova", altro="Nuoto")
+        self.anna.atleti.add(self.bruno)
+        attivita = self.bruno.attivita.get()
+        lista = reverse("atleta", args=[self.bruno.pk])
+        pagina = reverse("atleta_svolta", args=[self.bruno.pk, attivita.pk])
+        self.assertEqual(self.client.get(lista).status_code, 403)
+
+        self.client.force_login(self.anna)
+        self.assertEqual(self.client.get(pagina).status_code, 404)  # ancora in corso
+        attivita.fine = timezone.now()
+        attivita.save()
+        self.assertContains(self.client.get(lista), pagina)
+        self.assertNotContains(self.client.get(pagina), "Elimina</button>")
+        self.assertEqual(self.posta("attivita_elimina", attivita.pk).status_code, 404)
+        self.anna.atleti.clear()
+        self.assertEqual(self.client.get(lista).status_code, 404)
+        self.assertEqual(self.client.get(pagina).status_code, 404)
+
+        self.anna.atleti.add(self.bruno)
+        self.client.force_login(self.bruno)
+        self.assertContains(self.client.get("/attivita/"), "Il tuo trainer vede quello che fai: anna")
+
     def test_solo_trainer_senza_atleti(self):
-        self.anna.ruolo_utente = False
+        self.anna.ruolo_atleta = False
         self.anna.save()
         self.assertRedirects(self.client.get("/schede/nuova/"), "/atleti/")
         self.assertContains(self.client.get("/schede/"), "Aggiungi il primo")

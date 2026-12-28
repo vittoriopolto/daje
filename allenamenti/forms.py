@@ -47,7 +47,7 @@ class SchedaForm(forms.ModelForm):
             del self.fields["utente"]
         else:
             atleti = list(trainer.atleti_attivi())
-            persone = ([trainer] if trainer.ruolo_utente else []) + atleti
+            persone = ([trainer] if trainer.ruolo_atleta else []) + atleti
             campo = self.fields["utente"]
             campo.queryset = Utente.objects.filter(pk__in=[p.pk for p in persone])
             campo.choices = [
@@ -105,7 +105,7 @@ class AtletaForm(forms.Form):
 
     def clean_username(self):
         nome = self.cleaned_data["username"]
-        utenti = Utente.objects.filter(is_active=True, ruolo_utente=True)
+        utenti = Utente.objects.filter(is_active=True, ruolo_atleta=True)
         self.atleta = (
             utenti.filter(username=nome).first() or utenti.filter(username__iexact=nome).first()
         )
