@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 
-from .models import Attivita, Preset, Scheda, TipoAttivita, Utente, formatta_numero
+from .models import Attivita, Esercizio, Preset, Scheda, TipoAttivita, Utente, formatta_numero
 
 
 class RegistrazioneForm(UserCreationForm):
@@ -10,6 +10,22 @@ class RegistrazioneForm(UserCreationForm):
         fields = ["username", "first_name"]
         labels = {"username": "Nome utente", "first_name": "Come ti chiami?"}
         help_texts = {"username": ""}
+
+
+class EsercizioForm(forms.ModelForm):
+    class Meta:
+        model = Esercizio
+        fields = ["nome", "tipo", "muscoli", "macchina", "gif"]
+        widgets = {"tipo": forms.RadioSelect, "muscoli": forms.CheckboxSelectMultiple}
+        help_texts = {"macchina": ""}
+
+    def clean(self):
+        dati = super().clean()
+        if dati.get("tipo") == Esercizio.Tipo.CARDIO:
+            dati["muscoli"] = []
+        elif not dati.get("muscoli") and "muscoli" not in self.errors:
+            self.add_error("muscoli", "Scegli almeno un muscolo allenato.")
+        return dati
 
 
 class SchedaForm(forms.ModelForm):
@@ -69,7 +85,11 @@ class NuovaAttivitaForm(forms.Form):
     def __init__(self, utente, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.utente = utente
-        self.fields["tipo"].queryset = TipoAttivita.objects.per(utente)
+        tipi = TipoAttivita.objects.per(utente)
+        if not utente.ruolo_trainer:
+            # Senza accesso trainer in palestra si va solo lanciando una scheda.
+            tipi = tipi.exclude(codice=TipoAttivita.PALESTRA)
+        self.fields["tipo"].queryset = tipi
 
     def clean(self):
         dati = super().clean()
@@ -81,7 +101,7 @@ class NuovaAttivitaForm(forms.Form):
         if self.cleaned_data["tipo"]:
             return self.cleaned_data["tipo"]
         nome = self.cleaned_data["altro"]
-        esistente = TipoAttivita.objects.per(self.utente).filter(nome__iexact=nome).first()
+        esistente = self.fields["tipo"].queryset.filter(nome__iexact=nome).first()
         return esistente or TipoAttivita.objects.create(nome=nome, utente=self.utente)
 
 

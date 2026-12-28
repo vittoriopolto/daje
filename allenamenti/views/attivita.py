@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
 from ..models import Scheda, Sezione, TipoAttivita
+from ..permessi import solo_utente
 from ..servizi import AttivitaGiaInCorso, inizia_attivita
 
 
@@ -30,9 +31,11 @@ def registrati(request):
 
 
 def oggi(request):
+    if not request.user.ruolo_utente:
+        return redirect("schede")
     data = timezone.localdate()
     lunedi = data - timedelta(days=data.weekday())
-    schede = list(request.user.schede.annotate(n=Count("voci")).prefetch_related("muscoli"))
+    schede = list(request.user.schede.con_conteggio().prefetch_related("muscoli"))
     settimana = list(
         request.user.attivita.concluse()
         .filter(inizio__date__gte=lunedi, inizio__date__lt=lunedi + timedelta(days=7))
@@ -63,6 +66,7 @@ def oggi(request):
     return render(request, "oggi.html", contesto)
 
 
+@solo_utente
 def nuova(request):
     form = NuovaAttivitaForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -73,13 +77,16 @@ def nuova(request):
         else:
             messages.success(request, f"{attivita.titolo}: si parte!")
         return redirect("live")
-    tipi = TipoAttivita.objects.per(request.user)
-    return render(request, "attivita/nuova.html", {"form": form, "tipi": tipi})
+    return render(request, "attivita/nuova.html", {"form": form, "tipi": form.fields["tipo"].queryset})
 
 
+@solo_utente
 def storico(request):
     concluse = (
-        request.user.attivita.concluse().select_related("tipo").annotate(n=Count("svolti__fine"))
+        request.user.attivita.concluse()
+        .select_related("tipo")
+        .annotate(n=Count("svolti__fine"))
+        .order_by("-inizio")
     )
     pagina = Paginator(concluse, 30).get_page(request.GET.get("pagina"))
     return render(request, "attivita/elenco.html", {"pagina": pagina})
@@ -91,6 +98,7 @@ def _conclusa(request, pk):
     )
 
 
+@solo_utente
 def dettaglio(request, pk):
     attivita = _conclusa(request, pk)
     svolti = list(attivita.svolti.select_related("esercizio"))
@@ -104,6 +112,7 @@ def dettaglio(request, pk):
     return render(request, "attivita/dettaglio.html", contesto)
 
 
+@solo_utente
 def modifica(request, pk):
     attivita = _conclusa(request, pk)
     form = AttivitaForm(request.POST or None, instance=attivita)
@@ -115,6 +124,7 @@ def modifica(request, pk):
 
 
 @require_POST
+@solo_utente
 def elimina(request, pk):
     _conclusa(request, pk).delete()
     messages.success(request, "Attività eliminata.")

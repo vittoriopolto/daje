@@ -33,7 +33,7 @@
   {% if totale %}<p class="aiuto">I campi vuoti seguono il tuo preset, mostrato in grigio. Scrivi un valore solo se in questa scheda deve essere diverso.</p>{% endif %}
   </div>
   <form class="catalogo" method="post" action="{% url 'scheda_aggiungi' scheda.pk %}" data-parziale="#blocchi">{% csrf_token %}
-    <h2>Aggiungi esercizi</h2>
+    <div class="testata"><h2>Aggiungi esercizi</h2><a href="{% url 'esercizio_nuovo' %}">Crea nuovo</a></div>
     <fieldset class="campo scelte"{% if sezioni|length == 1 %} hidden{% endif %}><legend class="nascosto">In quale sezione</legend><div>
       {% for sezione, voci in sezioni %}<label><input type="radio" name="sezione" value="{{ sezione.value }}"{% if forloop.first %} checked{% endif %}>{{ sezione.label }}</label>{% endfor %}</div></fieldset>
     {% include "pezzi/catalogo.html" with azione="aggiungi" %}

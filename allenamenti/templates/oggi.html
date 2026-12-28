@@ -20,20 +20,20 @@
   <span>La scheda di oggi</span><h1>{{ s.nome }}</h1><p>{% include "pezzi/scheda_info.html" %}</p>
   <form method="post" action="{% url 'scheda_inizia' s.pk %}">{% csrf_token %}<button class="btn scuro grande">Inizia allenamento</button></form>
 </section>
-{% empty %}
+{% empty %}{% if user.ruolo_trainer %}
 <section class="eroe">
   <span>Oggi nessuna scheda in programma</span><h1>Allenamento libero</h1><p>Parti subito e aggiungi gli esercizi man mano.</p>
   <form method="post" action="{% url 'live_libero' %}">{% csrf_token %}<button class="btn scuro grande">Inizia allenamento</button></form>
 </section>
-{% endfor %}
+{% endif %}{% endfor %}
 
 <section class="pila">{% if altre_schede or not schede_oggi %}<h2>{% if schede_oggi %}Altre schede{% else %}Le tue schede{% endif %}</h2>{% endif %}
   {% if altre_schede %}<div class="griglia">{% for s in altre_schede %}
   <div class="riga"><div class="corpo"><h3>{{ s.nome }}</h3><small>{% if s.giorno is not None %}{{ s.get_giorno_display }}, {% endif %}{{ s.n }} eserciz{{ s.n|pluralize:"io,i" }}</small></div>
     <form method="post" action="{% url 'scheda_inizia' s.pk %}">{% csrf_token %}<button class="btn sec" aria-label="Inizia {{ s.nome }}">Inizia</button></form></div>
   {% endfor %}</div>
-  {% elif not schede_oggi %}<p class="vuoto">Non hai ancora schede. <a href="{% url 'scheda_nuova' %}">Crea la prima</a>, meglio se da computer.</p>{% endif %}
-  {% if schede_oggi %}<form method="post" action="{% url 'live_libero' %}">{% csrf_token %}<button class="btn largo">Allenamento libero, senza scheda</button></form>{% endif %}
+  {% elif not schede_oggi %}<p class="vuoto">Non hai ancora schede. {% if user.ruolo_trainer %}<a href="{% url 'scheda_nuova' %}">Crea la prima</a>, meglio se da computer.{% else %}Te le prepara il tuo trainer.{% endif %}</p>{% endif %}
+  {% if schede_oggi and user.ruolo_trainer %}<form method="post" action="{% url 'live_libero' %}">{% csrf_token %}<button class="btn largo">Allenamento libero, senza scheda</button></form>{% endif %}
 </section>
 <section class="pila"><h2>Oppure fai altro</h2>
   <form method="post" action="{% url 'attivita_nuova' %}" class="tipi">{% csrf_token %}

@@ -3,11 +3,12 @@
 {% block contenuto %}
 <div><h1>{{ esercizio }}</h1><p class="tenue">{% if esercizio.cardio %}Cardio{% else %}{{ esercizio.muscoli.all|join:", " }}{% endif %}{% if esercizio.macchina %}<br>Attrezzo: {{ esercizio.macchina }}{% endif %}</p></div>
 {% if esercizio.gif %}<img class="gif" style="max-height:320px" src="{{ esercizio.gif.url }}" alt="Esecuzione di {{ esercizio }}">{% endif %}
-<form method="post" class="modulo riquadro">{% csrf_token %}
+{% if modificabile %}<a class="btn" href="{% url 'esercizio_modifica' esercizio.pk %}">Modifica esercizio o GIF</a>{% endif %}
+{% if user.ruolo_utente %}<form method="post" class="modulo riquadro">{% csrf_token %}
   <h2>Il tuo preset</h2>
   {% for campo in form %}{% include "pezzi/passi.html" %}{% endfor %}
   <button class="btn pieno">Salva preset</button>
-</form>
+</form>{% endif %}
 {% if ultimi %}<section class="pila"><h2>Le ultime volte</h2>{% for s in ultimi %}
   <a class="riga" href="{{ s.attivita.get_absolute_url }}"><div class="corpo"><h3>{{ s.riepilogo|default:"Fatto" }}</h3><small>{{ s.inizio|date:"j F Y"|lower }}, {{ s.attivita }}</small></div><span class="num">{{ s.durata|durata }}</span></a>
 {% endfor %}</section>{% endif %}

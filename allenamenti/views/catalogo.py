@@ -1,8 +1,10 @@
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 
-from ..forms import form_valori
+from ..forms import EsercizioForm, form_valori
 from ..models import Esercizio, Muscolo, Preset, riepilogo
+from ..permessi import gestisce_catalogo
 from ..servizi import preset_di
 
 
@@ -37,5 +39,29 @@ def dettaglio(request, pk):
         .order_by("-inizio")[:8]
     )
     return render(
-        request, "esercizi/dettaglio.html", {"esercizio": esercizio, "form": form, "ultimi": ultimi}
+        request, "esercizi/dettaglio.html", {"esercizio": esercizio, "modificabile": esercizio.modificabile_da(request.user), "form": form, "ultimi": ultimi}
     )
+
+
+def _form_esercizio(request, esercizio, messaggio):
+    form = EsercizioForm(request.POST or None, request.FILES or None, instance=esercizio)
+    if request.method == "POST" and form.is_valid():
+        esercizio = form.save()
+        messages.success(request, messaggio.format(esercizio))
+        return redirect(esercizio)
+    return render(request, "esercizi/form.html", {"form": form, "nuovo": not esercizio.pk})
+
+
+@gestisce_catalogo
+def nuovo(request):
+    return _form_esercizio(
+        request, Esercizio(creato_da=request.user), "«{}» è nel catalogo, visibile a tutti."
+    )
+
+
+@gestisce_catalogo
+def modifica(request, pk):
+    esercizio = get_object_or_404(Esercizio, pk=pk)
+    if not esercizio.modificabile_da(request.user):
+        raise PermissionDenied
+    return _form_esercizio(request, esercizio, "«{}» aggiornato.")

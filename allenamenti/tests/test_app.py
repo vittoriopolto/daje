@@ -4,6 +4,7 @@ from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -15,7 +16,7 @@ from allenamenti.models import (
 
 class Base(TestCase):
     def setUp(self):
-        self.anna = Utente.objects.create_user("anna", password="x")
+        self.anna = Utente.objects.create_user("anna", password="x", ruolo_trainer=True)
         self.bruno = Utente.objects.create_user("bruno", password="x")
         self.client.force_login(self.anna)
         self.panca = Esercizio.objects.get(nome="Panca piana")
@@ -279,6 +280,20 @@ class PagineTest(Base):
         for e in (self.panca, self.tapis):
             self.assertEqual(self.client.get(e.get_absolute_url()).status_code, 200)
 
+    def test_elenchi_in_ordine(self):
+        ora = timezone.now()
+        for giorni in (3, 1, 2):
+            quando = ora - timedelta(days=giorni)
+            Attivita.objects.create(
+                utente=self.anna, tipo=self.corsa, nome=f"a{giorni}", inizio=quando, fine=quando
+            )
+        for giorno in (4, None, 1):
+            self.scheda(giorno=giorno)
+        pagina = self.client.get("/attivita/").context["pagina"]
+        self.assertEqual([a.nome for a in pagina], ["a1", "a2", "a3"])
+        schede = self.client.get("/schede/").context["schede"]
+        self.assertEqual([s.giorno for s in schede], [1, 4, None])
+
     def test_preset(self):
         self.posta("esercizio", self.panca.pk, serie=4, ripetizioni=10, peso="60")
         self.posta("esercizio", self.panca.pk, serie=4, ripetizioni=10, peso="62.5")
@@ -306,3 +321,61 @@ class PagineTest(Base):
                 self.panca.refresh_from_db()
                 self.assertEqual(bool(self.panca.gif), accettato, formato)
             self.assertContains(self.client.get(self.panca.get_absolute_url()), self.panca.gif.url)
+
+
+class RuoliTest(Base):
+    def imposta(self, utente, trainer):
+        self.anna.ruolo_utente, self.anna.ruolo_trainer = utente, trainer
+        self.anna.save()
+
+    def stato(self, nome, *args):
+        return self.client.get(reverse(nome, args=args)).status_code
+
+    def test_solo_utente_lancia_ma_non_crea(self):
+        self.imposta(True, False)
+        scheda = self.scheda()
+        voce = VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
+        for nome, args in [
+            ("scheda_nuova", []), ("scheda_modifica", [scheda.pk]), ("esercizio_nuovo", []),
+        ]:
+            self.assertEqual(self.stato(nome, *args), 403, nome)
+        for nome, pk in [
+            ("scheda_aggiungi", scheda.pk), ("scheda_elimina", scheda.pk),
+            ("voce_valori", voce.pk), ("voce_sposta", voce.pk), ("voce_rimuovi", voce.pk),
+        ]:
+            self.assertEqual(self.posta(nome, pk).status_code, 403, nome)
+        self.assertEqual(self.posta("live_libero").status_code, 403)
+        palestra = TipoAttivita.objects.get(codice="palestra")
+        self.posta("attivita_nuova", tipo=palestra.pk)
+        self.assertFalse(self.anna.attivita.exists())
+        pagina = self.client.get(scheda.get_absolute_url())
+        self.assertContains(pagina, "Inizia allenamento")
+        self.assertNotContains(pagina, "Aggiungi esercizi")
+        self.assertRedirects(self.posta("scheda_inizia", scheda.pk), "/live/")
+
+    def test_solo_trainer_crea_ma_non_si_allena(self):
+        self.imposta(False, True)
+        scheda = self.scheda()
+        self.assertRedirects(self.client.get("/"), "/schede/")
+        self.assertEqual(self.stato("scheda_nuova"), 200)
+        self.assertEqual(self.posta("scheda_inizia", scheda.pk).status_code, 403)
+        for nome in ("live", "attivita", "attivita_nuova"):
+            self.assertEqual(self.stato(nome), 403, nome)
+
+    def test_nuovo_esercizio(self):
+        r = self.posta("esercizio_nuovo", nome="Arnold press", tipo="pesi")
+        self.assertContains(r, "Scegli almeno un muscolo")
+        self.posta("esercizio_nuovo", nome="Arnold press", tipo="pesi", muscoli=[1, 3])
+        nuovo = Esercizio.objects.get(nome="Arnold press")
+        self.assertEqual((nuovo.creato_da, nuovo.muscoli.count()), (self.anna, 2))
+        self.assertEqual(self.stato("esercizio_modifica", nuovo.pk), 200)
+        self.assertEqual(self.stato("esercizio_modifica", self.panca.pk), 403)
+
+    def test_almeno_un_accesso(self):
+        self.anna.ruolo_utente = self.anna.ruolo_trainer = False
+        with self.assertRaises(ValidationError):
+            self.anna.full_clean()
+
+    def test_superuser_ha_entrambi(self):
+        capo = Utente.objects.create_superuser("capo", password="x")
+        self.assertTrue(capo.ruolo_utente and capo.ruolo_trainer)

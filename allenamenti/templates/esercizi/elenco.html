@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titolo %}Esercizi{% endblock %}
 {% block contenuto %}
-<div><h1>Esercizi</h1><p class="tenue">Il catalogo è comune a tutti. Il preset con peso, ripetizioni e livello è solo tuo.</p></div>
+<div class="testata"><div><h1>Esercizi</h1><p class="tenue">Il catalogo è comune a tutti. Il preset con peso, ripetizioni e livello è solo tuo.</p></div>{% if user.ruolo_trainer or user.is_staff %}<a class="btn pieno" href="{% url 'esercizio_nuovo' %}">Nuovo esercizio</a>{% endif %}</div>
 <div class="catalogo">{% include "pezzi/catalogo.html" with azione="apri" %}</div>
 {% endblock %}

@@ -162,11 +162,11 @@ document.addEventListener("click", (evento) => {
   filtra(bottone.closest(".catalogo"));
 });
 
-// ---- il gruppo di muscoli serve solo alle schede funzionali
+// ---- il gruppo di muscoli serve solo alle schede funzionali e agli esercizi con i pesi
 function mostraMuscoli() {
   const blocco = document.getElementById("blocco-muscoli");
   const tipo = document.querySelector("[name=tipo]:checked");
-  if (blocco && tipo) blocco.hidden = tipo.value !== "funzionale";
+  if (blocco && tipo) blocco.hidden = !["funzionale", "pesi"].includes(tipo.value);
 }
 document.addEventListener("change", (e) => e.target.name === "tipo" && mostraMuscoli());
 

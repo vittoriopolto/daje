@@ -4,7 +4,21 @@ from django.utils.html import format_html
 
 from .models import Esercizio, Muscolo, TipoAttivita, Utente
 
-admin.site.register(Utente, UserAdmin)
+
+@admin.register(Utente)
+class UtenteAdmin(UserAdmin):
+    list_display = ["username", "first_name", "ruolo_utente", "ruolo_trainer", "is_staff"]
+    list_editable = ["ruolo_utente", "ruolo_trainer"]
+    list_filter = ["ruolo_utente", "ruolo_trainer", *UserAdmin.list_filter]
+    fieldsets = [
+        UserAdmin.fieldsets[0],
+        ("Accessi", {"fields": ["ruolo_utente", "ruolo_trainer"]}),
+        *UserAdmin.fieldsets[1:],
+    ]
+    add_fieldsets = [
+        *UserAdmin.add_fieldsets,
+        ("Accessi", {"fields": ["first_name", "ruolo_utente", "ruolo_trainer"]}),
+    ]
 
 
 @admin.register(Muscolo)

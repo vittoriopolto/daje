@@ -1,4 +1,4 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
@@ -18,10 +18,30 @@ def formatta_numero(valore):
     return testo.replace(".", ",")
 
 
+class UtenteManager(UserManager):
+    def create_superuser(self, *args, **extra):
+        extra.setdefault("ruolo_trainer", True)
+        return super().create_superuser(*args, **extra)
+
+
 class Utente(AbstractUser):
+    ruolo_utente = models.BooleanField(
+        "accesso utente", default=True, help_text="Lancia le schede e registra gli allenamenti."
+    )
+    ruolo_trainer = models.BooleanField(
+        "accesso trainer", default=False, help_text="Crea le schede e nuovi esercizi."
+    )
+
+    objects = UtenteManager()
+
     class Meta:
         verbose_name = "utente"
         verbose_name_plural = "utenti"
+
+    def clean(self):
+        super().clean()
+        if not self.ruolo_utente and not self.ruolo_trainer:
+            raise ValidationError("Accendi almeno un accesso: utente, trainer o entrambi.")
 
 
 class Colore(models.TextChoices):
@@ -81,6 +101,9 @@ class Esercizio(models.Model):
         validators=[FileExtensionValidator(["gif", "webp"]), valida_gif],
         help_text=f"GIF o WebP animata, massimo {GIF_MAX_MB} MB.",
     )
+    creato_da = models.ForeignKey(
+        Utente, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="+"
+    )
     attivo = models.BooleanField(
         default=True, help_text="Se lo spegni sparisce dal catalogo ma resta nello storico."
     )
@@ -95,6 +118,10 @@ class Esercizio(models.Model):
 
     def get_absolute_url(self):
         return reverse("esercizio", args=[self.pk])
+
+    def modificabile_da(self, utente):
+        """Il catalogo è di tutti: un trainer ritocca solo gli esercizi aggiunti da lui."""
+        return utente.is_staff or (utente.ruolo_trainer and self.creato_da_id == utente.pk)
 
     @property
     def cardio(self):
@@ -226,6 +253,12 @@ class Preset(Valori):
 # ------------------------------------------------------------------ schede
 
 
+class SchedaQuerySet(models.QuerySet):
+    def con_conteggio(self):
+        # Con un conteggio Django ignora l'ordinamento del modello: va richiesto.
+        return self.annotate(n=models.Count("voci")).order_by(*Scheda._meta.ordering)
+
+
 class Scheda(models.Model):
     class Tipo(models.TextChoices):
         FULL = "full", "Full"
@@ -249,6 +282,8 @@ class Scheda(models.Model):
         Muscolo, blank=True, related_name="+", verbose_name="gruppo di muscoli"
     )
     creata = models.DateTimeField(auto_now_add=True)
+
+    objects = SchedaQuerySet.as_manager()
 
     class Meta:
         ordering = [F("giorno").asc(nulls_last=True), "nome"]

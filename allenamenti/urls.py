@@ -21,7 +21,9 @@ urlpatterns = [
     path("voci/<int:pk>/rimuovi/", schede.voce_rimuovi, name="voce_rimuovi"),
     # Catalogo e preset
     path("esercizi/", catalogo.elenco, name="esercizi"),
+    path("esercizi/nuovo/", catalogo.nuovo, name="esercizio_nuovo"),
     path("esercizi/<int:pk>/", catalogo.dettaglio, name="esercizio"),
+    path("esercizi/<int:pk>/modifica/", catalogo.modifica, name="esercizio_modifica"),
     # Attività
     path("attivita/", attivita.storico, name="attivita"),
     path("attivita/nuova/", attivita.nuova, name="attivita_nuova"),

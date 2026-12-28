@@ -1,21 +1,22 @@
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..forms import SchedaForm, form_valori
 from ..models import Esercizio, Scheda, VoceScheda, formatta_numero, riepilogo
+from ..permessi import solo_trainer
 from ..servizi import preset_di, prossimo_ordine, valori_effettivi
 from .catalogo import catalogo_per
 
 
 def elenco(request):
-    schede = request.user.schede.annotate(n=Count("voci")).prefetch_related("muscoli")
+    schede = request.user.schede.con_conteggio().prefetch_related("muscoli")
     return render(request, "schede/elenco.html", {"schede": schede})
 
 
+@solo_trainer
 def nuova(request):
     form = SchedaForm(request.POST or None, instance=Scheda(utente=request.user))
     if request.method == "POST" and form.is_valid():
@@ -23,6 +24,7 @@ def nuova(request):
     return render(request, "schede/form.html", {"form": form})
 
 
+@solo_trainer
 def modifica(request, pk):
     scheda = get_object_or_404(request.user.schede, pk=pk)
     form = SchedaForm(request.POST or None, instance=scheda)
@@ -32,6 +34,7 @@ def modifica(request, pk):
 
 
 @require_POST
+@solo_trainer
 def elimina(request, pk):
     scheda = get_object_or_404(request.user.schede, pk=pk)
     scheda.delete()
@@ -54,17 +57,19 @@ def dettaglio(request, pk):
                 "–" if valore is None else formatta_numero(valore) if campo.name == "peso" else valore
             )
     sezioni = [(s, [v for v in voci if v.sezione == s]) for s in scheda.sezioni]
+    if not request.user.ruolo_trainer:
+        return render(request, "schede/lettura.html", {"scheda": scheda, "sezioni": sezioni})
     contesto = {
         "scheda": scheda,
         "sezioni": sezioni,
         "totale": len(voci),
-        "muscoli_scheda": [m.pk for m in scheda.muscoli.all()],
         **catalogo_per(request.user),
     }
     return render(request, "schede/dettaglio.html", contesto)
 
 
 @require_POST
+@solo_trainer
 def aggiungi(request, pk):
     scheda = get_object_or_404(request.user.schede, pk=pk)
     esercizio = get_object_or_404(Esercizio, pk=request.POST.get("esercizio"), attivo=True)
@@ -87,6 +92,7 @@ def _voce(request, pk):
 
 
 @require_POST
+@solo_trainer
 def voce_valori(request, pk):
     voce = _voce(request, pk)
     form = form_valori(
@@ -104,6 +110,7 @@ def voce_valori(request, pk):
 
 
 @require_POST
+@solo_trainer
 @transaction.atomic
 def voce_sposta(request, pk):
     voce = _voce(request, pk)
@@ -119,6 +126,7 @@ def voce_sposta(request, pk):
 
 
 @require_POST
+@solo_trainer
 def voce_rimuovi(request, pk):
     voce = _voce(request, pk)
     voce.delete()
