@@ -356,7 +356,7 @@ class RuoliTest(Base):
     def test_solo_trainer_crea_ma_non_si_allena(self):
         self.imposta(False, True)
         scheda = self.scheda()
-        self.assertRedirects(self.client.get("/"), "/schede/")
+        self.assertTemplateUsed(self.client.get("/"), "home_trainer.html")
         self.anna.atleti.add(self.bruno)
         self.assertEqual(self.stato("scheda_nuova"), 200)
         self.assertEqual(self.posta("scheda_inizia", scheda.pk).status_code, 403)
@@ -407,12 +407,59 @@ class TrainerTest(Base):
 
     def test_aggiungi_atleta(self):
         self.posta("atleti", username="BRUNO")
+        self.assertFalse(self.anna.atleti.exists())
+        self.assertContains(self.posta("atleti", username="bruno"), "deve ancora accettare")
+        self.assertEqual(self.client.get(reverse("atleta", args=[self.bruno.pk])).status_code, 404)
+        self.assertNotContains(self.client.get("/schede/nuova/"), "bruno")
+
+        self.client.force_login(self.bruno)
+        self.assertContains(self.client.get("/"), "anna vuole seguirti come trainer")
+        self.posta("richiesta", self.anna.pk, risposta="accetta")
+        self.assertNotContains(self.client.get("/"), "vuole seguirti")
         self.assertEqual(list(self.anna.atleti.all()), [self.bruno])
-        self.assertFalse(self.bruno.atleti.exists())
+        self.assertFalse(self.anna.richieste.exists() or self.bruno.atleti.exists())
+        self.client.force_login(self.anna)
         for nome, errore in [
             ("bruno", "Segui già"), ("anna", "Questo sei tu"), ("nessuno", "Non trovo"),
         ]:
             self.assertContains(self.posta("atleti", username=nome), errore)
+
+    def test_richiesta_rifiutata_annullata_o_inventata(self):
+        self.posta("atleti", username="bruno")
+        self.assertEqual(self.posta("richiesta", self.bruno.pk, risposta="accetta").status_code, 404)
+        self.client.force_login(self.bruno)
+        self.posta("richiesta", self.anna.pk, risposta="rifiuta")
+        self.assertFalse(self.anna.atleti.exists() or self.anna.richieste.exists())
+        self.assertEqual(self.posta("richiesta", self.anna.pk, risposta="accetta").status_code, 404)
+        self.client.force_login(self.anna)
+        self.posta("atleti", username="bruno")
+        self.posta("atleta_togli", self.bruno.pk)
+        self.assertFalse(self.anna.atleti.exists() or self.anna.richieste.exists())
+
+    def test_home_del_trainer(self):
+        tipo = TipoAttivita.objects.get(codice="corsa")
+        ora = timezone.now()
+        carla = Utente.objects.create_user("carla", password="x")
+        self.anna.atleti.add(self.bruno, carla)
+        self.anna.richieste.add(Utente.objects.create_user("dario", password="x"))
+        for n in range(7):
+            for chi in (self.bruno, carla):
+                inizio = ora - timedelta(days=n + 1)
+                chi.attivita.create(tipo=tipo, inizio=inizio, fine=inizio + timedelta(minutes=30))
+            Scheda.objects.create(utente=self.bruno, autore=self.anna, nome=f"Scheda {n}")
+        self.bruno.attivita.create(tipo=tipo, inizio=ora)
+        self.assertTemplateUsed(self.client.get("/"), "oggi.html")
+        pagina = self.client.get("/?vista=trainer")
+        self.assertEqual([a.username for a in pagina.context["atleti"]], ["bruno", "carla"])
+        for atleta in pagina.context["atleti"]:
+            self.assertEqual(
+                [(ora - a.inizio).days for a in atleta.ultime], [1, 2, 3, 4, 5], atleta
+            )
+            self.assertContains(
+                pagina, reverse("atleta_svolta", args=[atleta.pk, atleta.ultime[0].pk])
+            )
+        self.assertEqual([s.nome for s in pagina.context["schede"]], [f"Scheda {n}" for n in (6, 5, 4, 3, 2)])
+        self.assertTemplateUsed(self.client.get("/"), "home_trainer.html")
 
     def test_solo_atleta_non_ha_atleti(self):
         self.client.force_login(self.bruno)

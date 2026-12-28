@@ -6,9 +6,14 @@
 <a class="riga" href="{% url 'atleta' a.pk %}"><span class="punto c-menta" aria-hidden="true"></span>
   <div class="corpo"><h3>{{ a.nome }}</h3><small>{{ a.username }}, {{ a.schede_mie|length }} sched{{ a.schede_mie|length|pluralize:"a,e" }}</small></div></a>
 {% empty %}<p class="vuoto">Ancora nessun atleta. Chiedi il nome utente alla persona che segui e aggiungila qui sotto.</p>{% endfor %}</div>
+{% if in_attesa %}<section class="pila"><h2>In attesa di risposta</h2>{% for a in in_attesa %}
+<div class="riga"><div class="corpo"><h3>{{ a.nome }}</h3><small>{{ a.username }}</small></div>
+  <form method="post" action="{% url 'atleta_togli' a.pk %}">{% csrf_token %}<button class="testuale" aria-label="Annulla la richiesta a {{ a.nome }}">Annulla</button></form></div>
+{% endfor %}</section>{% endif %}
 <form method="post" class="modulo riquadro">{% csrf_token %}
   <h2>Aggiungi un atleta</h2>
   {% include "pezzi/campo.html" with campo=form.username %}
-  <button class="btn pieno">Aggiungi atleta</button>
+  <p class="aiuto">Riceve una richiesta nella sua home: lo segui appena accetta.</p>
+  <button class="btn pieno">Invia richiesta</button>
 </form>
 {% endblock %}

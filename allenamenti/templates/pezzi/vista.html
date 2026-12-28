@@ -1,0 +1,3 @@
+{% if user.ruolo_atleta and user.ruolo_trainer %}<nav class="vista" aria-label="Scegli la home">
+  <a href="{% url 'oggi' %}?vista=atleta"{% if vista == "atleta" %} aria-current="page"{% endif %}>Atleta</a>
+  <a href="{% url 'oggi' %}?vista=trainer"{% if vista == "trainer" %} aria-current="page"{% endif %}>Trainer</a></nav>{% endif %}

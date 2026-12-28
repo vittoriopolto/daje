@@ -5,14 +5,14 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
-from django.db.models import Count
+from django.db.models import Count, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
-from ..models import Scheda, TipoAttivita
+from ..models import Attivita, Scheda, TipoAttivita
 from ..permessi import solo_atleta
 from ..servizi import AttivitaGiaInCorso, inizia_attivita
 
@@ -30,9 +30,42 @@ def registrati(request):
     return render(request, "registration/registrati.html", {"form": form})
 
 
+def home(request):
+    """La home dell'atleta o quella del trainer; chi è entrambi passa dall'una all'altra."""
+    persona = request.user
+    if persona.ruolo_atleta and persona.ruolo_trainer:
+        if request.GET.get("vista") in ("atleta", "trainer"):
+            request.session["vista"] = request.GET["vista"]
+        vista = request.session.get("vista", "atleta")
+        return oggi(request) if vista == "atleta" else home_trainer(request)
+    if persona.ruolo_atleta:
+        return oggi(request)
+    return home_trainer(request) if persona.ruolo_trainer else redirect("admin:index")
+
+
+def home_trainer(request):
+    ultime = concluse_con_conteggio(Attivita.objects)[:5]
+    atleti = request.user.atleti_attivi().prefetch_related(
+        Prefetch("attivita", queryset=ultime, to_attr="ultime")
+    )
+    schede = (
+        Scheda.objects.modificabili_da(request.user)
+        .filter(Q(autore=request.user) | Q(autore=None))
+        .con_conteggio()
+        .select_related("utente")
+        .prefetch_related("muscoli")
+        .order_by("-creata")[:5]
+    )
+    contesto = {
+        "atleti": atleti,
+        "schede": schede,
+        "richieste": request.user.richieste_ricevute() if request.user.ruolo_atleta else [],
+        "vista": "trainer",
+    }
+    return render(request, "home_trainer.html", contesto)
+
+
 def oggi(request):
-    if not request.user.ruolo_atleta:
-        return redirect("schede" if request.user.ruolo_trainer else "admin:index")
     data = timezone.localdate()
     lunedi = data - timedelta(days=data.weekday())
     schede = list(request.user.schede.con_conteggio().select_related("autore").prefetch_related("muscoli"))
@@ -55,6 +88,8 @@ def oggi(request):
             }
         )
     contesto = {
+        "richieste": request.user.richieste_ricevute(),
+        "vista": "atleta",
         "data": data,
         "giorni": giorni,
         "schede_oggi": [s for s in schede if s.giorno == data.weekday()],
@@ -80,14 +115,17 @@ def nuova(request):
     return render(request, "attivita/nuova.html", {"form": form, "tipi": form.fields["tipo"].queryset})
 
 
-def pagina_storico(request, atleta):
-    concluse = (
-        atleta.attivita.concluse()
+def concluse_con_conteggio(attivita):
+    return (
+        attivita.concluse()
         .select_related("tipo")
         .annotate(n=Count("svolti__fine"))
         .order_by("-inizio")
     )
-    return Paginator(concluse, 30).get_page(request.GET.get("pagina"))
+
+
+def pagina_storico(request, atleta):
+    return Paginator(concluse_con_conteggio(atleta.attivita), 30).get_page(request.GET.get("pagina"))
 
 
 @solo_atleta

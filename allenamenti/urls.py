@@ -4,7 +4,7 @@ from django.urls import path
 from .views import atleti, attivita, catalogo, live, schede
 
 urlpatterns = [
-    path("", attivita.oggi, name="oggi"),
+    path("", attivita.home, name="oggi"),
     path("accedi/", LoginView.as_view(redirect_authenticated_user=True), name="accedi"),
     path("esci/", LogoutView.as_view(), name="esci"),
     path("registrati/", attivita.registrati, name="registrati"),
@@ -23,6 +23,7 @@ urlpatterns = [
     path("atleti/", atleti.elenco, name="atleti"),
     path("atleti/<int:pk>/", atleti.storico, name="atleta"),
     path("atleti/<int:pk>/attivita/<int:attivita_pk>/", atleti.attivita, name="atleta_svolta"),
+    path("richieste/<int:pk>/", atleti.rispondi, name="richiesta"),
     path("atleti/<int:pk>/togli/", atleti.togli, name="atleta_togli"),
     # Catalogo e preset
     path("esercizi/", catalogo.elenco, name="esercizi"),

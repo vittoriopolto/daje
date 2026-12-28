@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titolo %}Home{% endblock %}
+{% block contenuto %}
+{% include "pezzi/vista.html" %}
+{% include "pezzi/richieste.html" %}
+<h1 class="nascosto">Home del trainer</h1>
+<section class="pila"><div class="testata"><h2 class="titolone">Atleti</h2><a class="btn sec" href="{% url 'atleti' %}">Aggiungi atleta</a></div>
+{% if atleti %}<div class="griglia larga">{% for atleta in atleti %}
+  <section class="pila"><h3><a href="{% url 'atleta' atleta.pk %}">{{ atleta.nome }}</a></h3>
+  {% for a in atleta.ultime %}{% include "pezzi/attivita_riga.html" %}{% empty %}<p class="vuoto">Ancora nessun allenamento.</p>{% endfor %}</section>
+{% endfor %}</div>
+{% else %}<p class="vuoto">Qui vedrai le persone che segui, con i loro ultimi 5 allenamenti. Le aggiungi con il nome utente e compaiono appena accettano.</p>{% endif %}</section>
+<section class="pila"><div class="testata"><h2 class="titolone">Schede</h2><a class="btn sec" href="{% url 'scheda_nuova' %}">Nuova scheda</a></div>
+<div class="griglia larga">{% for s in schede %}{% include "pezzi/scheda_riga.html" with per=True %}{% empty %}<p class="vuoto">Qui trovi le ultime 5 schede che hai creato.</p>{% endfor %}</div></section>
+<div class="fila solo-telefono">{% include "pezzi/conto.html" %}</div>
+{% endblock %}

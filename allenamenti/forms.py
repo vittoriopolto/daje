@@ -115,6 +115,8 @@ class AtletaForm(forms.Form):
             raise forms.ValidationError("Questo sei tu: le tue schede le crei già da Schede.")
         if self.trainer.atleti.filter(pk=self.atleta.pk).exists():
             raise forms.ValidationError(f"Segui già {self.atleta.nome}.")
+        if self.trainer.richieste.filter(pk=self.atleta.pk).exists():
+            raise forms.ValidationError(f"{self.atleta.nome} deve ancora accettare la tua richiesta.")
         return nome
 
 

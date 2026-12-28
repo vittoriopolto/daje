@@ -7,9 +7,7 @@
 {% else %}<div class="testata"><div><h1>Attività</h1>{% if trainer %}<p class="tenue">Il tuo trainer vede quello che fai: {% for t in trainer %}{{ t.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}</div><a class="btn pieno" href="{% url 'attivita_nuova' %}">Nuova attività</a></div>{% endif %}
 {% for a in pagina %}
   {% ifchanged a.inizio|date:"Y-m" %}<h2>{{ a.inizio|date:"F Y"|capfirst }}</h2>{% endifchanged %}
-  <a class="riga" href="{% if atleta %}{% url 'atleta_svolta' atleta.pk a.pk %}{% else %}{{ a.get_absolute_url }}{% endif %}"><span class="punto c-{{ a.tipo.colore }}" aria-hidden="true"></span>
-  <div class="corpo"><h3>{{ a.titolo }}</h3><small>{{ a.inizio|date:"l j, H:i"|capfirst }}{% if a.n %} · {{ a.n }} eserciz{{ a.n|pluralize:"io,i" }}{% endif %}{% if a.distanza_km %} · {{ a.distanza_km|numero }} km{% endif %}</small></div>
-  <strong class="num">{{ a.durata|durata_breve }}</strong></a>
+  {% include "pezzi/attivita_riga.html" %}
 {% empty %}<p class="vuoto">{% if atleta %}{{ atleta.nome }} non ha ancora concluso allenamenti.{% else %}Qui trovi tutto quello che hai fatto. Inizia il primo allenamento dalla pagina <a href="{% url 'oggi' %}">Oggi</a>.{% endif %}</p>{% endfor %}
 {% if pagina.has_other_pages %}<nav class="fila" aria-label="Pagine">
   {% if pagina.has_previous %}<a class="btn" href="?pagina={{ pagina.previous_page_number }}">Più recenti</a>{% endif %}

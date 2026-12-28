@@ -1,0 +1,4 @@
+{% for t in richieste %}<section class="richiesta">
+  <div><h2>{{ t.nome }} vuole seguirti come trainer</h2><p>Nome utente: {{ t.username }}. Se accetti vede i tuoi allenamenti e crea schede per te.</p></div>
+  <form method="post" action="{% url 'richiesta' t.pk %}" class="fila">{% csrf_token %}<button class="btn scuro" name="risposta" value="accetta">Accetta</button><button class="btn" name="risposta" value="rifiuta">Rifiuta</button></form>
+</section>{% endfor %}

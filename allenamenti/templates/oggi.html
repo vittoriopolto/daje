@@ -2,6 +2,8 @@
 {% block titolo %}Oggi{% endblock %}
 {% block contenuto %}
 <div class="testata"><strong class="solo-telefono" style="font-size:26px">{{ APP_NAME }}</strong><span>{{ data|date:"l j F"|lower|capfirst }}</span></div>
+{% include "pezzi/vista.html" %}
+{% include "pezzi/richieste.html" %}
 <ol class="settimana">{% for g in giorni %}
   <li{% if g.oggi %} class="oggi"{% endif %}><span class="anellino{% if g.fatte %} fatto c-{{ g.fatte.0.tipo.colore }}{% elif g.previste %} previsto{% endif %}" aria-hidden="true"></span>
   <span aria-hidden="true">{{ g.nome|first }}</span><span class="nascosto">{{ g.nome }}{% if g.oggi %}, oggi{% endif %}: {% if g.fatte %}{{ g.fatte|join:", " }}{% elif g.previste %}in programma {{ g.previste|join:", " }}{% else %}niente{% endif %}</span></li>

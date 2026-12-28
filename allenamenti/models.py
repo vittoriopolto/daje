@@ -38,6 +38,10 @@ class Utente(AbstractUser):
     atleti = models.ManyToManyField(
         "self", symmetrical=False, related_name="trainer", blank=True, verbose_name="atleti seguiti"
     )
+    richieste = models.ManyToManyField(
+        "self", symmetrical=False, related_name="richieste_trainer", blank=True,
+        verbose_name="atleti che devono ancora accettare",
+    )
 
     objects = UtenteManager()
 
@@ -60,6 +64,10 @@ class Utente(AbstractUser):
     @property
     def nome(self):
         return self.first_name or self.username
+
+    def richieste_ricevute(self):
+        """I trainer che aspettano una risposta da questa persona."""
+        return self.richieste_trainer.filter(is_active=True, ruolo_trainer=True)
 
     def atleti_attivi(self):
         return self.atleti.filter(is_active=True, ruolo_atleta=True).order_by("first_name", "username")

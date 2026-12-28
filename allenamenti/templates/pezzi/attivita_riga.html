@@ -1,0 +1,3 @@
+{% load daje %}<a class="riga" href="{% if atleta %}{% url 'atleta_svolta' atleta.pk a.pk %}{% else %}{{ a.get_absolute_url }}{% endif %}"><span class="punto c-{{ a.tipo.colore }}" aria-hidden="true"></span>
+  <div class="corpo"><h3>{{ a.titolo }}</h3><small>{{ a.inizio|date:"l j, H:i"|capfirst }}{% if a.n %} · {{ a.n }} eserciz{{ a.n|pluralize:"io,i" }}{% endif %}{% if a.distanza_km %} · {{ a.distanza_km|numero }} km{% endif %}</small></div>
+  <strong class="num">{{ a.durata|durata_breve }}</strong></a>

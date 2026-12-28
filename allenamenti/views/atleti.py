@@ -1,11 +1,12 @@
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..forms import AtletaForm
 from ..models import Scheda
-from ..permessi import solo_trainer
+from ..permessi import solo_atleta, solo_trainer
 from .attivita import contesto_dettaglio, pagina_storico
 
 
@@ -21,10 +22,32 @@ def con_schede(trainer):
 def elenco(request):
     form = AtletaForm(request.user, request.POST or None)
     if request.method == "POST" and form.is_valid():
-        request.user.atleti.add(form.atleta)
-        messages.success(request, f"Ora segui {form.atleta.nome}: puoi creare le sue schede e vedere i suoi allenamenti.")
+        request.user.richieste.add(form.atleta)
+        messages.success(request, f"Richiesta inviata: {form.atleta.nome} deve accettarla.")
         return redirect("atleti")
-    return render(request, "atleti/elenco.html", {"form": form, "atleti": con_schede(request.user)})
+    contesto = {
+        "form": form,
+        "atleti": con_schede(request.user),
+        "in_attesa": request.user.richieste.order_by("first_name", "username"),
+    }
+    return render(request, "atleti/elenco.html", contesto)
+
+
+@require_POST
+@solo_atleta
+def rispondi(request, pk):
+    """L'atleta accetta o rifiuta un trainer: prima di un sì il trainer non vede niente."""
+    trainer = get_object_or_404(request.user.richieste_ricevute(), pk=pk)
+    accetta = request.POST.get("risposta") == "accetta"
+    with transaction.atomic():
+        trainer.richieste.remove(request.user)
+        if accetta:
+            trainer.atleti.add(request.user)
+    if accetta:
+        messages.success(request, f"Ora {trainer.nome} ti segue come trainer.")
+    else:
+        messages.success(request, f"Hai rifiutato la richiesta di {trainer.nome}.")
+    return redirect("oggi")
 
 
 @solo_trainer
@@ -46,6 +69,11 @@ def attivita(request, pk, attivita_pk):
 @require_POST
 @solo_trainer
 def togli(request, pk):
+    in_attesa = request.user.richieste.filter(pk=pk).first()
+    if in_attesa:
+        request.user.richieste.remove(in_attesa)
+        messages.success(request, f"Richiesta a {in_attesa.nome} annullata.")
+        return redirect("atleti")
     atleta = get_object_or_404(request.user.atleti, pk=pk)
     request.user.atleti.remove(atleta)
     messages.success(
