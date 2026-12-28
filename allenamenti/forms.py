@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.utils import timezone
 
 from .models import Attivita, Esercizio, Preset, Scheda, TipoAttivita, Utente, formatta_numero
 
@@ -120,6 +121,44 @@ class AtletaForm(forms.Form):
         return nome
 
 
+class SceltaScheda(forms.ModelChoiceField):
+    def label_from_instance(self, scheda):
+        giorno = f" ({scheda.get_giorno_display().lower()})" if scheda.giorno is not None else ""
+        return f"{scheda.nome}{giorno}"
+
+
+class InizioForm(forms.Form):
+    """Allenamento libero o una scheda."""
+
+    LIBERO, SCHEDA = "libero", "scheda"
+
+    cosa = forms.ChoiceField(
+        label="Cosa fai",
+        choices=[(LIBERO, "Allenamento libero"), (SCHEDA, "Scegli scheda")],
+        widget=forms.RadioSelect,
+    )
+    scheda = SceltaScheda(Scheda.objects.none(), required=False, empty_label="Scegli dall'elenco")
+
+    def __init__(self, utente, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        schede = utente.schede.all()
+        self.fields["scheda"].queryset = schede
+        self.ha_schede = schede.exists()
+        if not self.ha_schede:
+            del self.fields["cosa"]
+        oggi = schede.filter(giorno=timezone.localdate().weekday()).first()
+        self.initial.setdefault("cosa", self.SCHEDA)
+        self.initial["scheda"] = self.initial.get("scheda") or (oggi and oggi.pk)
+
+    def clean(self):
+        dati = super().clean()
+        if not self.ha_schede or dati.get("cosa") == self.LIBERO:
+            dati["scheda"] = None
+        elif not dati.get("scheda") and not self.errors:
+            self.add_error("scheda", "Scegli la scheda da iniziare.")
+        return dati
+
+
 class NuovaAttivitaForm(forms.Form):
     """Un tipo esistente oppure uno nuovo, che resta personale."""
 
@@ -129,11 +168,7 @@ class NuovaAttivitaForm(forms.Form):
     def __init__(self, utente, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.utente = utente
-        tipi = TipoAttivita.objects.per(utente)
-        if not utente.ruolo_trainer:
-            # Senza accesso trainer in palestra si va solo lanciando una scheda.
-            tipi = tipi.exclude(codice=TipoAttivita.PALESTRA)
-        self.fields["tipo"].queryset = tipi
+        self.fields["tipo"].queryset = TipoAttivita.objects.per(utente)
 
     def clean(self):
         dati = super().clean()

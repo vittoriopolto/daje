@@ -197,7 +197,7 @@ class LiveTest(Base):
 
     def test_una_sola_attivita_per_volta(self):
         self.avvia()
-        self.posta("live_libero")
+        self.posta("live_nuovo", cosa="libero")
         self.posta("attivita_nuova", tipo=self.corsa.pk)
         self.assertEqual(self.anna.attivita.count(), 1)
 
@@ -344,14 +344,36 @@ class RuoliTest(Base):
             ("voce_valori", voce.pk), ("voce_sposta", voce.pk), ("voce_rimuovi", voce.pk),
         ]:
             self.assertEqual(self.posta(nome, pk).status_code, 403, nome)
-        self.assertEqual(self.posta("live_libero").status_code, 403)
-        palestra = TipoAttivita.objects.get(codice="palestra")
-        self.posta("attivita_nuova", tipo=palestra.pk)
-        self.assertFalse(self.anna.attivita.exists())
         pagina = self.client.get(scheda.get_absolute_url())
         self.assertContains(pagina, "Inizia allenamento")
         self.assertNotContains(pagina, "Aggiungi esercizi")
         self.assertRedirects(self.posta("scheda_inizia", scheda.pk), "/live/")
+
+    def test_scelta_prima_di_iniziare(self):
+        self.assertContains(self.client.get("/live/nuovo/"), "Non hai ancora schede")
+        scheda = self.scheda()
+        altrui = self.scheda(utente=self.bruno)
+        pagina = self.client.get(f"/live/nuovo/?scheda={scheda.pk}")
+        self.assertContains(pagina, f'<option value="{scheda.pk}" selected>Petto</option>', html=True)
+        self.assertContains(pagina, "Allenamento libero")
+        self.assertFalse(self.anna.attivita.exists())
+        for dati in ({"cosa": "scheda"}, {"cosa": "scheda", "scheda": altrui.pk}, {}):
+            self.assertEqual(self.posta("live_nuovo", **dati).status_code, 200)
+        self.assertFalse(self.anna.attivita.exists())
+        self.assertRedirects(self.posta("live_nuovo", cosa="scheda", scheda=scheda.pk), "/live/")
+        self.assertEqual(self.anna.attivita.get().scheda, scheda)
+        self.assertRedirects(self.client.get("/live/nuovo/"), "/live/")
+
+    def test_libero_ignora_la_scheda(self):
+        self.posta("live_nuovo", cosa="libero", scheda=self.scheda().pk)
+        self.assertIsNone(self.anna.attivita.get().scheda)
+
+    def test_solo_atleta_fa_anche_l_allenamento_libero(self):
+        self.imposta(True, False)
+        self.assertContains(self.client.get("/"), "/live/nuovo/")
+        self.assertRedirects(self.posta("live_nuovo"), "/live/")
+        self.posta("live_aggiungi", "funzionale", esercizio=self.panca.pk)
+        self.assertEqual(self.anna.attivita.get().svolti.get().esercizio, self.panca)
 
     def test_solo_trainer_crea_ma_non_si_allena(self):
         self.imposta(False, True)

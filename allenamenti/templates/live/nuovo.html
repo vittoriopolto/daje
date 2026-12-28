@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titolo %}Inizia allenamento{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<h1>Inizia allenamento</h1>
+<form method="post" class="modulo inizio">{% csrf_token %}
+  {% if form.cosa %}{% include "pezzi/scelte.html" with campo=form.cosa %}{% endif %}
+  {% if form.ha_schede %}<div class="blocco-scheda">{% include "pezzi/campo.html" with campo=form.scheda %}</div>
+  {% else %}<p class="vuoto">Non hai ancora schede: parti con un allenamento libero e aggiungi gli esercizi man mano{% if user.ruolo_trainer %}, oppure <a href="{% url 'scheda_nuova' %}">crea la prima scheda</a>{% endif %}.</p>{% endif %}
+  <button class="btn pieno grande">Inizia</button>
+</form>
+{% endblock %}

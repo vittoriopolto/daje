@@ -5,9 +5,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .. import servizi
-from ..forms import form_valori, salva_preset
+from ..forms import InizioForm, form_valori, salva_preset
 from ..models import Esercizio, EsercizioSvolto, Sezione
-from ..permessi import solo_trainer, solo_atleta
+from ..permessi import solo_atleta
 from .catalogo import catalogo_per
 
 
@@ -26,11 +26,16 @@ def inizia_scheda(request, pk):
     return _avvia(request, servizi.tipo_palestra(), scheda)
 
 
-@require_POST
 @solo_atleta
-@solo_trainer
-def inizia_libero(request):
-    return _avvia(request, servizi.tipo_palestra())
+def nuovo(request):
+    """Prima schermata: allenamento libero o scheda. Il tempo parte solo con Inizia."""
+    if _in_corso(request):
+        return redirect("live")
+    dati = request.POST if request.method == "POST" else None
+    form = InizioForm(request.user, dati, initial={"scheda": request.GET.get("scheda")})
+    if form.is_valid():
+        return _avvia(request, servizi.tipo_palestra(), form.cleaned_data["scheda"])
+    return render(request, "live/nuovo.html", {"form": form})
 
 
 def _in_corso(request, blocca=False):

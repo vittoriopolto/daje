@@ -115,6 +115,9 @@ input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea{font:inher
 .scelte label,.filtri button{min-height:44px;padding:8px 16px;align-items:center;border:2px solid var(--bordo);border-radius:var(--raggio);font-weight:500}
 .scelte label:has(:checked),.filtri [aria-pressed=true]{background:var(--giallo);border-color:var(--giallo);color:var(--fondo);font-weight:600}
 .scelte label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}
+.inizio .scelte>div{display:grid;gap:10px}
+.inizio .scelte label{min-height:64px;padding:12px 18px;font-size:19px;font-weight:600}
+.inizio:has([value=libero]:checked) .blocco-scheda{display:none}
 .spunta{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:500}
 .spunta input{width:24px;height:24px;accent-color:var(--menta)}
 .passi{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px}

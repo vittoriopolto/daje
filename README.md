@@ -24,6 +24,7 @@ Test: `python manage.py test` (l'utente del database deve poter creare database)
 - **Esercizi**: il catalogo è unico e condiviso; ogni trainer e ogni admin può aggiungerne e modificarli.
 - **Preset**: peso, serie, ripetizioni, durata e livello di ogni utente per ogni esercizio.
 - **Schede**: full (riscaldamento, funzionale, cardio) o funzionali. I valori lasciati vuoti seguono il preset.
+- **Inizio**: libero o con una scheda, scelto nella prima schermata; vale per ogni atleta.
 - **Live**: all'avvio i valori vengono copiati nell'allenamento, poi si segnano inizio e fine di ogni esercizio.
 - `kcal`, `fc_media` e `origine` sono già nel modello `Attivita` ma non ancora usati: servono per l'import.
 

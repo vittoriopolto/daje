@@ -38,7 +38,7 @@ urlpatterns = [
     path("attivita/<int:pk>/elimina/", attivita.elimina, name="attivita_elimina"),
     # Allenamento in corso
     path("live/", live.live, name="live"),
-    path("live/libero/", live.inizia_libero, name="live_libero"),
+    path("live/nuovo/", live.nuovo, name="live_nuovo"),
     path("live/aggiungi/<str:sezione>/", live.aggiungi, name="live_aggiungi"),
     path("live/termina/", live.termina, name="live_termina"),
     path("live/annulla/", live.annulla, name="live_annulla"),
