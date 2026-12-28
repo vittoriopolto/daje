@@ -448,8 +448,10 @@ class TrainerTest(Base):
                 chi.attivita.create(tipo=tipo, inizio=inizio, fine=inizio + timedelta(minutes=30))
             Scheda.objects.create(utente=self.bruno, autore=self.anna, nome=f"Scheda {n}")
         self.bruno.attivita.create(tipo=tipo, inizio=ora)
-        self.assertTemplateUsed(self.client.get("/"), "oggi.html")
-        pagina = self.client.get("/?vista=trainer")
+        pagina = self.client.get("/")
+        testo = pagina.content.decode()
+        ordine = [testo.index(t) for t in ("Oppure fai altro", ">Atleti</h2>", "Ultime schede create")]
+        self.assertEqual(ordine, sorted(ordine))
         self.assertEqual([a.username for a in pagina.context["atleti"]], ["bruno", "carla"])
         for atleta in pagina.context["atleti"]:
             self.assertEqual(
@@ -458,8 +460,16 @@ class TrainerTest(Base):
             self.assertContains(
                 pagina, reverse("atleta_svolta", args=[atleta.pk, atleta.ultime[0].pk])
             )
-        self.assertEqual([s.nome for s in pagina.context["schede"]], [f"Scheda {n}" for n in (6, 5, 4, 3, 2)])
-        self.assertTemplateUsed(self.client.get("/"), "home_trainer.html")
+        self.assertEqual([s.nome for s in pagina.context["ultime_schede"]], [f"Scheda {n}" for n in (6, 5, 4, 3, 2)])
+
+    def test_home_con_entrambi_i_ruoli_senza_atleti(self):
+        self.assertNotContains(self.client.get("/"), ">Atleti</h2>")
+        self.assertNotContains(self.client.get("/"), "Ultime schede create")
+        self.scheda()
+        self.assertContains(self.client.get("/"), "Ultime schede create")
+        self.client.force_login(self.bruno)
+        self.scheda(utente=self.bruno)
+        self.assertNotContains(self.client.get("/"), "Ultime schede create")
 
     def test_solo_atleta_non_ha_atleti(self):
         self.client.force_login(self.bruno)

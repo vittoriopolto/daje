@@ -87,13 +87,9 @@ a.riga:hover{background:#382679}
 .tipi button,.tipi label span{width:100%;height:76px;border:0;border-radius:var(--raggio);background:var(--c);color:var(--fondo);font-size:19px;font-weight:700;display:grid;place-items:center;padding:6px;overflow-wrap:anywhere;cursor:pointer}
 .tipi button:hover{filter:brightness(1.08)}
 .griglia.larga{gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));align-items:start}
-.titolone{font-size:28px}
 .richiesta{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;background:var(--giallo);color:var(--fondo);border-radius:14px;padding:18px 20px}
 .richiesta .btn:not(.scuro){border-color:var(--fondo)}
 .richiesta .btn:not(.scuro):hover{background:#ffe27a}
-.vista{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--piano);border-radius:var(--raggio);max-width:360px}
-.vista a{display:grid;place-items:center;min-height:44px;border-radius:7px;font-weight:600;text-decoration:none}
-.vista a[aria-current]{background:var(--giallo);color:var(--fondo)}
 
 /* settimana */
 .settimana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-weight:600;font-size:15px}

@@ -31,46 +31,38 @@ def registrati(request):
 
 
 def home(request):
-    """La home dell'atleta o quella del trainer; chi è entrambi passa dall'una all'altra."""
+    """Prima la parte da atleta, sotto quella da trainer: ognuno vede quelle dei suoi ruoli."""
     persona = request.user
-    if persona.ruolo_atleta and persona.ruolo_trainer:
-        if request.GET.get("vista") in ("atleta", "trainer"):
-            request.session["vista"] = request.GET["vista"]
-        vista = request.session.get("vista", "atleta")
-        return oggi(request) if vista == "atleta" else home_trainer(request)
-    if persona.ruolo_atleta:
-        return oggi(request)
-    return home_trainer(request) if persona.ruolo_trainer else redirect("admin:index")
+    if not persona.ruolo_atleta and not persona.ruolo_trainer:
+        return redirect("admin:index")
+    contesto = contesto_trainer(persona) if persona.ruolo_trainer else {}
+    if not persona.ruolo_atleta:
+        return render(request, "home_trainer.html", contesto)
+    return render(request, "oggi.html", {**contesto, **contesto_atleta(persona)})
 
 
-def home_trainer(request):
+def contesto_trainer(persona):
     ultime = concluse_con_conteggio(Attivita.objects)[:5]
-    atleti = request.user.atleti_attivi().prefetch_related(
+    atleti = persona.atleti_attivi().prefetch_related(
         Prefetch("attivita", queryset=ultime, to_attr="ultime")
     )
     schede = (
-        Scheda.objects.modificabili_da(request.user)
-        .filter(Q(autore=request.user) | Q(autore=None))
+        Scheda.objects.modificabili_da(persona)
+        .filter(Q(autore=persona) | Q(autore=None))
         .con_conteggio()
         .select_related("utente")
         .prefetch_related("muscoli")
         .order_by("-creata")[:5]
     )
-    contesto = {
-        "atleti": atleti,
-        "schede": schede,
-        "richieste": request.user.richieste_ricevute() if request.user.ruolo_atleta else [],
-        "vista": "trainer",
-    }
-    return render(request, "home_trainer.html", contesto)
+    return {"atleti": atleti, "ultime_schede": schede}
 
 
-def oggi(request):
+def contesto_atleta(persona):
     data = timezone.localdate()
     lunedi = data - timedelta(days=data.weekday())
-    schede = list(request.user.schede.con_conteggio().select_related("autore").prefetch_related("muscoli"))
+    schede = list(persona.schede.con_conteggio().select_related("autore").prefetch_related("muscoli"))
     settimana = list(
-        request.user.attivita.concluse()
+        persona.attivita.concluse()
         .filter(inizio__date__gte=lunedi, inizio__date__lt=lunedi + timedelta(days=7))
         .select_related("tipo")
         .order_by("inizio")
@@ -87,18 +79,16 @@ def oggi(request):
                 "previste": [s for s in schede if s.giorno == n],
             }
         )
-    contesto = {
-        "richieste": request.user.richieste_ricevute(),
-        "vista": "atleta",
+    return {
+        "richieste": persona.richieste_ricevute(),
         "data": data,
         "giorni": giorni,
         "schede_oggi": [s for s in schede if s.giorno == data.weekday()],
         "altre_schede": [s for s in schede if s.giorno != data.weekday()],
-        "tipi": TipoAttivita.objects.per(request.user).exclude(codice=TipoAttivita.PALESTRA),
+        "tipi": TipoAttivita.objects.per(persona).exclude(codice=TipoAttivita.PALESTRA),
         "totale": len(settimana),
         "tempo": sum((a.durata for a in settimana), timedelta()),
     }
-    return render(request, "oggi.html", contesto)
 
 
 @solo_atleta

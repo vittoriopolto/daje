@@ -1,0 +1,8 @@
+{% if atleti or not user.ruolo_atleta %}<section class="pila"><div class="testata"><h2>Atleti</h2><a class="btn sec" href="{% url 'atleti' %}">Aggiungi atleta</a></div>
+{% if atleti %}<div class="griglia larga">{% for atleta in atleti %}
+  <section class="pila"><h3><a href="{% url 'atleta' atleta.pk %}">{{ atleta.nome }}</a></h3>
+  {% for a in atleta.ultime %}{% include "pezzi/attivita_riga.html" %}{% empty %}<p class="vuoto">Ancora nessun allenamento.</p>{% endfor %}</section>
+{% endfor %}</div>
+{% else %}<p class="vuoto">Qui vedrai le persone che segui, con i loro ultimi 5 allenamenti. Le aggiungi con il nome utente e compaiono appena accettano.</p>{% endif %}</section>{% endif %}
+{% if ultime_schede or not user.ruolo_atleta %}<section class="pila"><div class="testata"><h2>Ultime schede create</h2><a class="btn sec" href="{% url 'scheda_nuova' %}">Nuova scheda</a></div>
+<div class="griglia larga">{% for s in ultime_schede %}{% include "pezzi/scheda_riga.html" with per=True %}{% empty %}<p class="vuoto">Qui trovi le ultime 5 schede che hai creato.</p>{% endfor %}</div></section>{% endif %}

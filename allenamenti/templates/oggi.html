@@ -2,7 +2,6 @@
 {% block titolo %}Oggi{% endblock %}
 {% block contenuto %}
 <div class="testata"><strong class="solo-telefono" style="font-size:26px">{{ APP_NAME }}</strong><span>{{ data|date:"l j F"|lower|capfirst }}</span></div>
-{% include "pezzi/vista.html" %}
 {% include "pezzi/richieste.html" %}
 <ol class="settimana">{% for g in giorni %}
   <li{% if g.oggi %} class="oggi"{% endif %}><span class="anellino{% if g.fatte %} fatto c-{{ g.fatte.0.tipo.colore }}{% elif g.previste %} previsto{% endif %}" aria-hidden="true"></span>
@@ -44,5 +43,6 @@
   <a class="btn" href="{% url 'attivita_nuova' %}">Altra attività</a>
 </section>
 {% endif %}
+{% if user.ruolo_trainer %}{% include "pezzi/sezioni_trainer.html" %}{% endif %}
 <div class="fila solo-telefono">{% include "pezzi/conto.html" %}</div>
 {% endblock %}
