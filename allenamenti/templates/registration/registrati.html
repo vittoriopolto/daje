@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titolo %}Registrati{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<h1>Crea il tuo account</h1>
+<form method="post" class="modulo">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="errore">{{ e }}</p>{% endfor %}
+  {% for campo in form %}{% include "pezzi/campo.html" %}{% endfor %}
+  <button class="btn pieno grande">Registrati</button>
+</form>
+<p>Hai già un account? <a href="{% url 'accedi' %}">Accedi</a></p>
+{% endblock %}

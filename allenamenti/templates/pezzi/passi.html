@@ -1,0 +1,9 @@
+{% load daje %}<div class="campo">
+  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+  <div class="passi">
+    <button type="button" data-passo="-{{ campo.name|passo }}" aria-label="Meno {{ campo.label|lower }}">−</button>
+    {{ campo }}
+    <button type="button" data-passo="{{ campo.name|passo }}" aria-label="Più {{ campo.label|lower }}">+</button>
+  </div>
+  {% for e in campo.errors %}<p class="errore">{{ e }}</p>{% endfor %}
+</div>

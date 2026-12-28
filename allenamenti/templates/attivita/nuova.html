@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titolo %}Nuova attività{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<h1>Nuova attività</h1>
+{% for e in form.non_field_errors %}<p class="errore">{{ e }}</p>{% endfor %}
+<p>Tocca cosa fai: il tempo parte subito.</p>
+<form method="post" class="tipi" style="grid-template-columns:repeat(2,minmax(0,1fr))">{% csrf_token %}
+  {% for t in tipi %}<button class="c-{{ t.colore }}" name="tipo" value="{{ t.pk }}">{{ t }}</button>{% endfor %}
+</form>
+<form method="post" class="modulo riquadro">{% csrf_token %}
+  <div class="campo"><label for="id_altro">Altro</label><input id="id_altro" name="altro" maxlength="40" required placeholder="Es. Nuoto"><span class="aiuto">La ritrovi tra le tue attività la prossima volta.</span></div>
+  <button class="btn pieno">Aggiungi e inizia</button>
+</form>
+<div class="vuoto"><h3>Importa</h3><p>In arrivo: l'import da Strava lo aggiungeremo più avanti.</p></div>
+{% endblock %}

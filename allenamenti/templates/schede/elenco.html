@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titolo %}Schede{% endblock %}
+{% block contenuto %}
+<div class="testata"><h1>Schede</h1><a class="btn pieno" href="{% url 'scheda_nuova' %}">Nuova scheda</a></div>
+<div class="griglia">{% for s in schede %}
+  <a class="riga" href="{{ s.get_absolute_url }}"><span class="punto {% if s.tipo == 'full' %}c-giallo{% else %}c-rosa{% endif %}" aria-hidden="true"></span>
+  <div class="corpo"><h3>{{ s.nome }}</h3><small>{{ s.get_tipo_display }}{% if s.giorno is not None %}, {{ s.get_giorno_display|lower }}{% endif %}<br>{% include "pezzi/scheda_info.html" %}</small></div></a>
+{% empty %}<p class="vuoto">Una scheda è un allenamento già pronto da lanciare. Può essere full (riscaldamento, funzionale e cardio) oppure funzionale, dedicata a un gruppo di muscoli.</p>{% endfor %}</div>
+{% endblock %}

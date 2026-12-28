@@ -1,0 +1,11 @@
+{% extends "live/base.html" %}
+{% block titolo %}{{ svolto.esercizio }}{% endblock %}{% block classe %}dal-vivo stretta{% endblock %}
+{% block contenuto %}
+<div class="barra"><a href="{% if attivita.fine %}{{ attivita.get_absolute_url }}{% else %}{% url 'live' %}{% endif %}">← Indietro</a></div>
+<h1>{{ svolto.esercizio }}</h1>
+<form method="post" class="modulo">{% csrf_token %}
+  {% for campo in form %}{% include "pezzi/passi.html" %}{% endfor %}
+  <label class="spunta"><input type="checkbox" name="preset" value="1"> Salva anche come mio preset</label>
+  <button class="btn pieno grande">Salva</button>
+</form>
+{% endblock %}

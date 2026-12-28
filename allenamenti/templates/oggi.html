@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load daje %}
+{% block titolo %}Oggi{% endblock %}
+{% block contenuto %}
+<div class="testata"><strong class="solo-telefono" style="font-size:26px">{{ APP_NAME }}</strong><span>{{ data|date:"l j F"|lower|capfirst }}</span></div>
+<ol class="settimana">{% for g in giorni %}
+  <li{% if g.oggi %} class="oggi"{% endif %}><span class="anellino{% if g.fatte %} fatto c-{{ g.fatte.0.tipo.colore }}{% elif g.previste %} previsto{% endif %}" aria-hidden="true"></span>
+  <span aria-hidden="true">{{ g.nome|first }}</span><span class="nascosto">{{ g.nome }}{% if g.oggi %}, oggi{% endif %}: {% if g.fatte %}{{ g.fatte|join:", " }}{% elif g.previste %}in programma {{ g.previste|join:", " }}{% else %}niente{% endif %}</span></li>
+{% endfor %}</ol>
+{% if totale %}<p class="tenue">Questa settimana: {{ totale }} attività, {{ tempo|durata_breve }}.</p>{% endif %}
+
+{% if attivita_in_corso %}
+<section class="eroe">
+  <span>In corso da <span class="num" data-secondi="{{ attivita_in_corso.inizio|secondi_da }}">{{ attivita_in_corso.durata|durata }}</span></span>
+  <h1>{{ attivita_in_corso.titolo }}</h1>
+  <a class="btn scuro grande" href="{% url 'live' %}">Riprendi</a>
+</section>
+{% else %}
+{% for s in schede_oggi %}
+<section class="eroe">
+  <span>La scheda di oggi</span><h1>{{ s.nome }}</h1><p>{% include "pezzi/scheda_info.html" %}</p>
+  <form method="post" action="{% url 'scheda_inizia' s.pk %}">{% csrf_token %}<button class="btn scuro grande">Inizia allenamento</button></form>
+</section>
+{% empty %}
+<section class="eroe">
+  <span>Oggi nessuna scheda in programma</span><h1>Allenamento libero</h1><p>Parti subito e aggiungi gli esercizi man mano.</p>
+  <form method="post" action="{% url 'live_libero' %}">{% csrf_token %}<button class="btn scuro grande">Inizia allenamento</button></form>
+</section>
+{% endfor %}
+
+<section class="pila">{% if altre_schede or not schede_oggi %}<h2>{% if schede_oggi %}Altre schede{% else %}Le tue schede{% endif %}</h2>{% endif %}
+  {% if altre_schede %}<div class="griglia">{% for s in altre_schede %}
+  <div class="riga"><div class="corpo"><h3>{{ s.nome }}</h3><small>{% if s.giorno is not None %}{{ s.get_giorno_display }}, {% endif %}{{ s.n }} eserciz{{ s.n|pluralize:"io,i" }}</small></div>
+    <form method="post" action="{% url 'scheda_inizia' s.pk %}">{% csrf_token %}<button class="btn sec" aria-label="Inizia {{ s.nome }}">Inizia</button></form></div>
+  {% endfor %}</div>
+  {% elif not schede_oggi %}<p class="vuoto">Non hai ancora schede. <a href="{% url 'scheda_nuova' %}">Crea la prima</a>, meglio se da computer.</p>{% endif %}
+  {% if schede_oggi %}<form method="post" action="{% url 'live_libero' %}">{% csrf_token %}<button class="btn largo">Allenamento libero, senza scheda</button></form>{% endif %}
+</section>
+<section class="pila"><h2>Oppure fai altro</h2>
+  <form method="post" action="{% url 'attivita_nuova' %}" class="tipi">{% csrf_token %}
+    {% for t in tipi %}<button class="c-{{ t.colore }}" name="tipo" value="{{ t.pk }}">{{ t }}</button>{% endfor %}
+  </form>
+  <a class="btn" href="{% url 'attivita_nuova' %}">Altra attività</a>
+</section>
+{% endif %}
+<div class="fila solo-telefono">{% include "pezzi/conto.html" %}</div>
+{% endblock %}

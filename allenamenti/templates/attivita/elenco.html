@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load daje %}
+{% block titolo %}Attività{% endblock %}
+{% block contenuto %}
+<div class="testata"><h1>Attività</h1><a class="btn pieno" href="{% url 'attivita_nuova' %}">Nuova attività</a></div>
+{% for a in pagina %}
+  {% ifchanged a.inizio|date:"Y-m" %}<h2>{{ a.inizio|date:"F Y"|capfirst }}</h2>{% endifchanged %}
+  <a class="riga" href="{{ a.get_absolute_url }}"><span class="punto c-{{ a.tipo.colore }}" aria-hidden="true"></span>
+  <div class="corpo"><h3>{{ a.titolo }}</h3><small>{{ a.inizio|date:"l j, H:i"|capfirst }}{% if a.n %} · {{ a.n }} eserciz{{ a.n|pluralize:"io,i" }}{% endif %}{% if a.distanza_km %} · {{ a.distanza_km|numero }} km{% endif %}</small></div>
+  <strong class="num">{{ a.durata|durata_breve }}</strong></a>
+{% empty %}<p class="vuoto">Qui trovi tutto quello che hai fatto. Inizia il primo allenamento dalla pagina <a href="{% url 'oggi' %}">Oggi</a>.</p>{% endfor %}
+{% if pagina.has_other_pages %}<nav class="fila" aria-label="Pagine">
+  {% if pagina.has_previous %}<a class="btn" href="?pagina={{ pagina.previous_page_number }}">Più recenti</a>{% endif %}
+  {% if pagina.has_next %}<a class="btn" href="?pagina={{ pagina.next_page_number }}">Precedenti</a>{% endif %}</nav>{% endif %}
+{% endblock %}

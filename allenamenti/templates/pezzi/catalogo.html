@@ -1,0 +1,19 @@
+{% comment %} azione: "apri" va al dettaglio, "aggiungi" mette un bottone dentro il form che lo contiene. {% endcomment %}
+<label class="nascosto" for="cerca">Cerca un esercizio</label>
+<input type="search" id="cerca" placeholder="Cerca esercizio, macchina, muscolo" autocomplete="off">
+<div class="filtri" role="group" aria-label="Filtra">
+  <button type="button" data-filtro="" aria-pressed="true">Tutti</button>
+  <button type="button" data-filtro="cardio" aria-pressed="false">Cardio</button>
+  {% for m in muscoli %}<button type="button" data-filtro="m{{ m.pk }}" aria-pressed="false">{{ m }}</button>{% endfor %}
+</div>
+<div class="elenco">
+{% for e in esercizi %}
+  {% if azione == "apri" %}<a class="riga" href="{{ e.get_absolute_url }}"{% else %}<div class="riga"{% endif %} data-cerca="{{ e.nome }} {{ e.macchina }}{% for m in e.muscoli.all %} {{ m }}{% endfor %}" data-filtri="{{ e.tipo }}{% for m in e.muscoli.all %} m{{ m.pk }}{% endfor %}">
+    {% if e.gif %}<img class="miniatura" src="{{ e.gif.url }}" alt="" loading="lazy">{% else %}<span class="punto {% if e.cardio %}s-cardio{% else %}s-funzionale{% endif %}" aria-hidden="true"></span>{% endif %}
+    <div class="corpo"><h3>{{ e.nome }}</h3>
+      <small>{% if e.cardio %}Cardio{% else %}{{ e.muscoli.all|join:", " }}{% endif %}{% if e.mio_preset %}<br>Preset: {{ e.mio_preset }}{% endif %}</small></div>
+    {% if azione == "aggiungi" %}<button class="btn icona" name="esercizio" value="{{ e.pk }}" aria-label="Aggiungi {{ e.nome }}">+</button>{% endif %}
+  {% if azione == "apri" %}</a>{% else %}</div>{% endif %}
+{% endfor %}
+</div>
+<p class="vuoto nessuno" hidden>Nessun esercizio trovato. Prova con un altro nome o togli il filtro.</p>

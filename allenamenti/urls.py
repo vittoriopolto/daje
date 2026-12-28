@@ -1,0 +1,39 @@
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
+
+from .views import attivita, catalogo, live, schede
+
+urlpatterns = [
+    path("", attivita.oggi, name="oggi"),
+    path("accedi/", LoginView.as_view(redirect_authenticated_user=True), name="accedi"),
+    path("esci/", LogoutView.as_view(), name="esci"),
+    path("registrati/", attivita.registrati, name="registrati"),
+    # Schede
+    path("schede/", schede.elenco, name="schede"),
+    path("schede/nuova/", schede.nuova, name="scheda_nuova"),
+    path("schede/<int:pk>/", schede.dettaglio, name="scheda"),
+    path("schede/<int:pk>/modifica/", schede.modifica, name="scheda_modifica"),
+    path("schede/<int:pk>/elimina/", schede.elimina, name="scheda_elimina"),
+    path("schede/<int:pk>/aggiungi/", schede.aggiungi, name="scheda_aggiungi"),
+    path("schede/<int:pk>/inizia/", live.inizia_scheda, name="scheda_inizia"),
+    path("voci/<int:pk>/valori/", schede.voce_valori, name="voce_valori"),
+    path("voci/<int:pk>/sposta/", schede.voce_sposta, name="voce_sposta"),
+    path("voci/<int:pk>/rimuovi/", schede.voce_rimuovi, name="voce_rimuovi"),
+    # Catalogo e preset
+    path("esercizi/", catalogo.elenco, name="esercizi"),
+    path("esercizi/<int:pk>/", catalogo.dettaglio, name="esercizio"),
+    # Attività
+    path("attivita/", attivita.storico, name="attivita"),
+    path("attivita/nuova/", attivita.nuova, name="attivita_nuova"),
+    path("attivita/<int:pk>/", attivita.dettaglio, name="attivita_dettaglio"),
+    path("attivita/<int:pk>/modifica/", attivita.modifica, name="attivita_modifica"),
+    path("attivita/<int:pk>/elimina/", attivita.elimina, name="attivita_elimina"),
+    # Allenamento in corso
+    path("live/", live.live, name="live"),
+    path("live/libero/", live.inizia_libero, name="live_libero"),
+    path("live/aggiungi/<str:sezione>/", live.aggiungi, name="live_aggiungi"),
+    path("live/termina/", live.termina, name="live_termina"),
+    path("live/annulla/", live.annulla, name="live_annulla"),
+    path("svolti/<int:pk>/valori/", live.valori, name="svolto_valori"),
+    path("svolti/<int:pk>/<str:azione>/", live.azione, name="svolto_azione"),
+]

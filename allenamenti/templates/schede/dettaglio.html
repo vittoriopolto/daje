@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titolo %}{{ scheda.nome }}{% endblock %}
+{% block contenuto %}
+<div class="testata">
+  <div><h1>{{ scheda.nome }}</h1><p class="tenue">{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
+  <div class="fila">
+    <form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno">Inizia allenamento</button></form>
+    <a class="btn" href="{% url 'scheda_modifica' scheda.pk %}">Modifica</a>
+    <form method="post" action="{% url 'scheda_elimina' scheda.pk %}" data-conferma="Eliminare la scheda «{{ scheda.nome }}»? Gli allenamenti già fatti restano.">{% csrf_token %}<button class="testuale">Elimina</button></form>
+  </div>
+</div>
+<div class="editor">
+  <div id="blocchi">
+  {% for sezione, voci in sezioni %}
+    <section class="sezione s-{{ sezione.value }}"><h2><span class="punto" aria-hidden="true"></span>{{ sezione.label }}</h2>
+    {% for v in voci %}
+      <div class="voce">
+        <div><h3>{{ v.esercizio }}</h3><small>{% if v.esercizio.cardio %}Cardio{% else %}{{ v.esercizio.muscoli.all|join:", " }}{% endif %}</small></div>
+        <div class="fila">
+          <form method="post" action="{% url 'voce_sposta' v.pk %}" data-parziale="#blocchi" class="fila">{% csrf_token %}
+            <button class="btn icona" name="verso" value="su" aria-label="Sposta su {{ v.esercizio }}"{% if forloop.first %} disabled{% endif %}>↑</button>
+            <button class="btn icona" name="verso" value="giu" aria-label="Sposta giù {{ v.esercizio }}"{% if forloop.last %} disabled{% endif %}>↓</button></form>
+          <form method="post" action="{% url 'voce_rimuovi' v.pk %}" data-parziale="#blocchi">{% csrf_token %}<button class="btn icona" aria-label="Togli {{ v.esercizio }}">×</button></form>
+        </div>
+        <form class="valori" method="post" action="{% url 'voce_valori' v.pk %}" data-auto novalidate>{% csrf_token %}
+          {% for campo in v.form %}<div class="campo"><label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}</div>{% endfor %}
+          <span class="stato" role="status"></span><noscript><button class="btn sec">Salva</button></noscript>
+        </form>
+      </div>
+    {% empty %}<p class="vuoto">Ancora nessun esercizio. Scegli «{{ sezione.label }}» nel catalogo e premi +.</p>{% endfor %}
+    </section>
+  {% endfor %}
+  {% if totale %}<p class="aiuto">I campi vuoti seguono il tuo preset, mostrato in grigio. Scrivi un valore solo se in questa scheda deve essere diverso.</p>{% endif %}
+  </div>
+  <form class="catalogo" method="post" action="{% url 'scheda_aggiungi' scheda.pk %}" data-parziale="#blocchi">{% csrf_token %}
+    <h2>Aggiungi esercizi</h2>
+    <fieldset class="campo scelte"{% if sezioni|length == 1 %} hidden{% endif %}><legend class="nascosto">In quale sezione</legend><div>
+      {% for sezione, voci in sezioni %}<label><input type="radio" name="sezione" value="{{ sezione.value }}"{% if forloop.first %} checked{% endif %}>{{ sezione.label }}</label>{% endfor %}</div></fieldset>
+    {% include "pezzi/catalogo.html" with azione="aggiungi" %}
+  </form>
+</div>
+{% endblock %}

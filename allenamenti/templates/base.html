@@ -1,0 +1,31 @@
+{% load static %}<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1147">
+<title>{% block titolo %}{{ APP_NAME }}{% endblock %}{% block suffisso %} · {{ APP_NAME }}{% endblock %}</title>
+<link rel="icon" href="{% static 'icona.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'app.css' %}">
+<script src="{% static 'app.js' %}" defer></script>
+</head>
+<body>
+{% block menu %}{% if user.is_authenticated %}{% with v=request.resolver_match.url_name|default:"" %}
+<nav class="menu" aria-label="Principale">
+  <a class="marchio" href="{% url 'oggi' %}">{{ APP_NAME }}</a>
+  <a href="{% url 'oggi' %}"{% if v == "oggi" %} aria-current="page"{% endif %}>Oggi</a>
+  <a href="{% url 'schede' %}"{% if "sched" in v %} aria-current="page"{% endif %}>Schede</a>
+  <a href="{% url 'esercizi' %}"{% if "eserciz" in v %} aria-current="page"{% endif %}>Esercizi</a>
+  <a href="{% url 'attivita' %}"{% if "attivita" in v %} aria-current="page"{% endif %}>Attività</a>
+  <div class="conto">{% include "pezzi/conto.html" %}</div>
+</nav>
+{% endwith %}{% endif %}{% endblock %}
+<main class="pagina {% block classe %}{% endblock %}">
+  <div id="avvisi" class="pila" role="status">{% for m in messages %}<p class="avviso {{ m.tags }}">{{ m }}</p>{% endfor %}</div>
+  {% block contenuto %}{% endblock %}
+</main>
+<dialog id="conferma"><form method="dialog"><p></p><div class="fila">
+  <button class="btn" value="no">Annulla</button><button class="btn pieno" value="si">Sì, elimina</button>
+</div></form></dialog>
+</body>
+</html>

@@ -1,0 +1,193 @@
+// Migliora pagine che funzionano anche senza script: ogni azione è un normale <form>.
+const avvisi = () => document.getElementById("avvisi");
+
+function avvisa(testo) {
+  const p = document.createElement("p");
+  p.className = "avviso error";
+  p.textContent = testo;
+  avvisi().replaceChildren(p);
+  p.scrollIntoView({ block: "nearest" });
+}
+
+// ---- cronometri: partono dai secondi calcolati dal server, così l'orologio del telefono non conta
+function preparaCronometri(radice) {
+  for (const el of radice.querySelectorAll("[data-secondi]")) {
+    el.avvio = Date.now() - Number(el.dataset.secondi) * 1000;
+  }
+  aggiornaCronometri();
+}
+
+function aggiornaCronometri() {
+  const due = (n) => String(n).padStart(2, "0");
+  for (const el of document.querySelectorAll("[data-secondi]")) {
+    const s = Math.max(0, Math.floor((Date.now() - el.avvio) / 1000));
+    const ore = Math.floor(s / 3600);
+    const minuti = Math.floor((s % 3600) / 60);
+    el.textContent = ore ? `${ore}:${due(minuti)}:${due(s % 60)}` : `${minuti}:${due(s % 60)}`;
+    const arco = el.dataset.durata && el.closest(".anello")?.querySelector(".avanza");
+    if (arco) {
+      const quota = Math.min(100, (s / (Number(el.dataset.durata) * 60)) * 100);
+      arco.setAttribute("stroke-dasharray", `${quota} 100`);
+    }
+  }
+}
+setInterval(aggiornaCronometri, 500);
+
+// ---- invio dei form senza ricaricare la pagina
+async function inviaParziale(form, bottone) {
+  const dati = new FormData(form, bottone);
+  form.classList.add("in-invio");
+  try {
+    const risposta = await fetch(form.action, { method: "POST", body: dati });
+    if (!risposta.ok) throw new Error(risposta.status);
+    const pagina = new DOMParser().parseFromString(await risposta.text(), "text/html");
+    const nuovo = pagina.querySelector(form.dataset.parziale);
+    const vecchio = document.querySelector(form.dataset.parziale);
+    if (!nuovo || !vecchio) {
+      location.href = risposta.url;
+      return;
+    }
+    const etichetta = bottone?.getAttribute("aria-label") ?? bottone?.textContent.trim();
+    vecchio.replaceWith(nuovo);
+    avvisi().replaceChildren(...pagina.getElementById("avvisi").children);
+    preparaCronometri(nuovo);
+    // Chi usa la tastiera ritrova il fuoco sul bottone equivalente.
+    if (document.activeElement === document.body) {
+      const bottoni = [...nuovo.querySelectorAll("button:not(:disabled)")];
+      const stesso = bottoni.find((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === etichetta);
+      (stesso ?? bottoni[0])?.focus({ preventScroll: true });
+    }
+  } catch {
+    avvisa("Non è stato salvato: controlla la connessione e riprova.");
+  } finally {
+    form.classList.remove("in-invio");
+  }
+}
+
+let daConfermare = null;
+document.addEventListener("submit", (evento) => {
+  const { target: form, submitter } = evento;
+  if (form.method === "dialog") return;
+  if (form.dataset.conferma && daConfermare !== form) {
+    evento.preventDefault();
+    const finestra = document.getElementById("conferma");
+    finestra.querySelector("p").textContent = form.dataset.conferma;
+    finestra.querySelector("[value=si]").textContent = form.dataset.si ?? "Sì, elimina";
+    finestra.returnValue = "";
+    finestra.onclose = () => {
+      if (finestra.returnValue !== "si") return;
+      daConfermare = form;
+      form.requestSubmit(submitter);
+      daConfermare = null;
+    };
+    finestra.showModal();
+    return;
+  }
+  if (form.dataset.parziale) {
+    evento.preventDefault();
+    if (!form.classList.contains("in-invio")) inviaParziale(form, submitter);
+  } else if (form.hasAttribute("data-auto")) {
+    evento.preventDefault();
+    salvaDaSolo(form);
+  }
+});
+
+// ---- valori della scheda: si salvano appena cambi un campo
+async function salvaDaSolo(form) {
+  const stato = form.querySelector(".stato");
+  const giro = (form.giro = (form.giro ?? 0) + 1);
+  const mostra = (testo, errore) => {
+    if (giro !== form.giro) return;
+    stato.textContent = testo;
+    stato.classList.toggle("errore", errore);
+  };
+  // I salvataggi vanno in fila, così l'ultimo valore scritto è anche l'ultimo salvato.
+  form.coda = (form.coda ?? Promise.resolve()).then(async () => {
+    try {
+      const risposta = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { "X-Requested-With": "fetch" },
+      });
+      if (risposta.redirected) return location.reload();
+      if (!risposta.ok && risposta.status !== 400) throw new Error(risposta.status);
+      const { errori } = await risposta.json();
+      for (const campo of form.querySelectorAll("input:not([type=hidden])")) {
+        campo.setAttribute("aria-invalid", campo.name in errori);
+      }
+      const primo = Object.values(errori)[0];
+      mostra(primo ?? "Salvato", Boolean(primo));
+    } catch {
+      mostra("Non salvato: controlla la connessione.", true);
+    }
+  });
+}
+document.addEventListener("change", (evento) => {
+  const form = evento.target.closest("form[data-auto]");
+  if (form) salvaDaSolo(form);
+});
+
+// ---- bottoni − e +
+document.addEventListener("click", (evento) => {
+  const bottone = evento.target.closest("[data-passo]");
+  if (!bottone) return;
+  const campo = bottone.parentElement.querySelector("input");
+  const minimo = Number(campo.min || 0);
+  const valore = Math.max(minimo, Number(campo.value || 0) + Number(bottone.dataset.passo));
+  campo.value = Math.round(valore * 100) / 100;
+});
+
+// ---- filtro del catalogo
+function filtra(catalogo) {
+  const pulisci = (t) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const parole = pulisci(catalogo.querySelector("input[type=search]").value).split(/\s+/).filter(Boolean);
+  const scelto = catalogo.querySelector(".filtri [aria-pressed=true]")?.dataset.filtro ?? "";
+  let visibili = 0;
+  for (const voce of catalogo.querySelectorAll("[data-cerca]")) {
+    const testo = pulisci(voce.dataset.cerca);
+    const ok = parole.every((p) => testo.includes(p)) && (!scelto || voce.dataset.filtri.split(" ").includes(scelto));
+    voce.hidden = !ok;
+    visibili += ok;
+  }
+  catalogo.querySelector(".nessuno").hidden = visibili > 0;
+}
+document.addEventListener("input", (evento) => {
+  const catalogo = evento.target.matches("input[type=search]") && evento.target.closest(".catalogo");
+  if (catalogo) filtra(catalogo);
+});
+document.addEventListener("click", (evento) => {
+  const bottone = evento.target.closest(".filtri button");
+  if (!bottone) return;
+  for (const b of bottone.parentElement.children) b.setAttribute("aria-pressed", b === bottone);
+  filtra(bottone.closest(".catalogo"));
+});
+
+// ---- il gruppo di muscoli serve solo alle schede funzionali
+function mostraMuscoli() {
+  const blocco = document.getElementById("blocco-muscoli");
+  const tipo = document.querySelector("[name=tipo]:checked");
+  if (blocco && tipo) blocco.hidden = tipo.value !== "funzionale";
+}
+document.addEventListener("change", (e) => e.target.name === "tipo" && mostraMuscoli());
+
+// ---- schermo acceso durante l'allenamento
+async function tieniAcceso() {
+  if (!document.querySelector("[data-sveglio]") || document.visibilityState !== "visible") return;
+  try {
+    await navigator.wakeLock?.request("screen");
+  } catch {
+    // Batteria scarica o browser che non lo permette: pazienza.
+  }
+}
+document.addEventListener("visibilitychange", tieniAcceso);
+
+// Tornando indietro il browser può mostrare un allenamento vecchio: ricarica.
+addEventListener("pageshow", (e) => {
+  if (e.persisted && document.querySelector("[data-secondi]")) location.reload();
+});
+
+preparaCronometri(document);
+// Il campo può essere già pieno: testo scritto prima dello script o ripristinato dal browser.
+document.querySelectorAll(".catalogo").forEach(filtra);
+mostraMuscoli();
+tieniAcceso();

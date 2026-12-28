@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load daje %}
+{% block titolo %}{{ attivita }}{% endblock %}
+{% block contenuto %}
+<div class="testata">
+  <div><h1>{{ attivita }}</h1><p class="tenue">{{ attivita.tipo }}, {{ attivita.inizio|date:"l j F Y"|lower }}</p></div>
+  <div class="fila"><a class="btn" href="{% url 'attivita_modifica' attivita.pk %}">Modifica</a>
+  <form method="post" action="{% url 'attivita_elimina' attivita.pk %}" data-conferma="Eliminare questa attività? Non si può recuperare.">{% csrf_token %}<button class="testuale">Elimina</button></form></div>
+</div>
+<dl class="cifre num">
+  <div><dt>Durata</dt><dd>{{ attivita.durata|durata }}</dd></div>
+  <div><dt>Inizio</dt><dd>{{ attivita.inizio|date:"H:i:s" }}</dd></div>
+  <div><dt>Fine</dt><dd>{{ attivita.fine|date:"H:i:s" }}</dd></div>
+  {% if attivita.distanza_km is not None %}<div><dt>Distanza</dt><dd>{{ attivita.distanza_km|numero }} km</dd></div>{% endif %}
+  {% if attivita.dislivello_pos is not None %}<div><dt>Dislivello +</dt><dd>{{ attivita.dislivello_pos }} m</dd></div>{% endif %}
+  {% if attivita.dislivello_neg is not None %}<div><dt>Dislivello −</dt><dd>{{ attivita.dislivello_neg }} m</dd></div>{% endif %}
+  {% if attivita.percorso %}<div><dt>Percorso</dt><dd>{{ attivita.percorso }}</dd></div>{% endif %}
+</dl>
+{% if attivita.note %}<p class="riquadro">{{ attivita.note|linebreaksbr }}</p>{% endif %}
+{% if fatti %}<section class="pila"><h2>Esercizi fatti</h2>{% for s in fatti %}
+  <a class="riga s-{{ s.sezione }}" href="{% url 'svolto_valori' s.pk %}"><span class="punto" aria-hidden="true"></span>
+  <div class="corpo"><h3>{{ s.esercizio }}</h3><small>{{ s.get_sezione_display }}{% if s.riepilogo %} · {{ s.riepilogo }}{% endif %}{% if s.serie and s.serie_fatte < s.serie %} · fatte {{ s.serie_fatte }} serie su {{ s.serie }}{% endif %}</small></div>
+  <div class="orari num"><strong>{{ s.durata|durata }}</strong><br><small>{{ s.inizio|date:"H:i:s" }} – {{ s.fine|date:"H:i:s" }}</small></div></a>
+{% endfor %}</section>{% endif %}
+{% if saltati %}<section class="pila"><h2>Non fatti</h2><p class="tenue">{{ saltati|join:", " }}</p></section>{% endif %}
+{% endblock %}

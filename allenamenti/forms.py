@@ -1,0 +1,131 @@
+from django import forms
+from django.contrib.auth.forms import UserCreationForm
+
+from .models import Attivita, Preset, Scheda, TipoAttivita, Utente, formatta_numero
+
+
+class RegistrazioneForm(UserCreationForm):
+    class Meta:
+        model = Utente
+        fields = ["username", "first_name"]
+        labels = {"username": "Nome utente", "first_name": "Come ti chiami?"}
+        help_texts = {"username": ""}
+
+
+class SchedaForm(forms.ModelForm):
+    class Meta:
+        model = Scheda
+        fields = ["nome", "tipo", "giorno", "muscoli"]
+        widgets = {
+            "nome": forms.TextInput(attrs={"placeholder": "Es. Petto e tricipiti"}),
+            "tipo": forms.RadioSelect,
+            "muscoli": forms.CheckboxSelectMultiple,
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["giorno"].choices = [("", "Nessun giorno fisso"), *Scheda.GIORNI]
+
+    def clean(self):
+        dati = super().clean()
+        if dati.get("tipo") == Scheda.Tipo.FUNZIONALE:
+            if not dati.get("muscoli"):
+                self.add_error("muscoli", "Scegli almeno un muscolo per una scheda funzionale.")
+            if (
+                self.instance.pk
+                and self.instance.voci.exclude(sezione="funzionale").exists()
+            ):
+                self.add_error(
+                    "tipo",
+                    "Ci sono esercizi in Riscaldamento o Cardio: toglili prima di passare a Funzionale.",
+                )
+        else:
+            dati["muscoli"] = []
+        return dati
+
+
+def form_valori(modello, esercizio, *args, **kwargs):
+    """Form con i soli campi che servono a quell'esercizio (pesi o cardio)."""
+    classe = forms.modelform_factory(modello, fields=modello.campi_per(esercizio))
+    form = classe(*args, **kwargs)
+    if form.initial.get("peso") is not None:
+        form.initial["peso"] = formatta_numero(form.initial["peso"]).replace(",", ".")
+    return form
+
+
+def salva_preset(utente, esercizio, valori):
+    campi = Preset.campi_per(esercizio)
+    Preset.objects.update_or_create(
+        utente=utente, esercizio=esercizio, defaults={c: valori[c] for c in campi}
+    )
+
+
+class NuovaAttivitaForm(forms.Form):
+    """Un tipo esistente oppure uno nuovo, che resta personale."""
+
+    tipo = forms.ModelChoiceField(TipoAttivita.objects.none(), required=False)
+    altro = forms.CharField(max_length=40, required=False)
+
+    def __init__(self, utente, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.utente = utente
+        self.fields["tipo"].queryset = TipoAttivita.objects.per(utente)
+
+    def clean(self):
+        dati = super().clean()
+        if not dati.get("tipo") and not dati.get("altro") and not self.errors:
+            raise forms.ValidationError("Scegli un'attività o scrivi il nome di una nuova.")
+        return dati
+
+    def tipo_scelto(self):
+        if self.cleaned_data["tipo"]:
+            return self.cleaned_data["tipo"]
+        nome = self.cleaned_data["altro"]
+        esistente = TipoAttivita.objects.per(self.utente).filter(nome__iexact=nome).first()
+        return esistente or TipoAttivita.objects.create(nome=nome, utente=self.utente)
+
+
+class AttivitaForm(forms.ModelForm):
+    class Meta:
+        model = Attivita
+        fields = [
+            "inizio", "fine", "distanza_km", "percorso", "dislivello_pos", "dislivello_neg", "note",
+        ]
+        widgets = {
+            campo: forms.DateTimeInput(
+                attrs={"type": "datetime-local", "step": 1}, format="%Y-%m-%dT%H:%M:%S"
+            )
+            for campo in ("inizio", "fine")
+        } | {
+            "note": forms.Textarea(attrs={"rows": 3}),
+            "percorso": forms.TextInput(attrs={"placeholder": "Facoltativo"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["fine"].required = True
+        if self.instance.tipo.palestra:
+            for campo in ("distanza_km", "percorso", "dislivello_pos", "dislivello_neg"):
+                del self.fields[campo]
+
+    def clean(self):
+        dati = super().clean()
+        inizio, fine = dati.get("inizio"), dati.get("fine")
+        if not inizio or not fine:
+            return dati
+        # Il campo mostra i secondi interi: se non è cambiato tieni l'orario esatto.
+        for campo in ("inizio", "fine"):
+            originale = getattr(self.instance, campo)
+            if originale and originale.replace(microsecond=0) == dati[campo]:
+                dati[campo] = originale
+        if dati["fine"] < dati["inizio"]:
+            self.add_error("fine", "La fine deve venire dopo l'inizio.")
+            return dati
+        fuori = self.instance.svolti.filter(inizio__lt=dati["inizio"]) | self.instance.svolti.filter(
+            fine__gt=dati["fine"]
+        )
+        if fuori.exists():
+            self.add_error(
+                None, "Con questi orari alcuni esercizi resterebbero fuori dall'allenamento."
+            )
+        return dati

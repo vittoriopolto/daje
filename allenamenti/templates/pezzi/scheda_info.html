@@ -1,0 +1,1 @@
+{{ s.n }} eserciz{{ s.n|pluralize:"io,i" }}{% if s.tipo == "full" %}: riscaldamento, funzionale, cardio{% elif s.muscoli.all %}: {{ s.muscoli.all|join:", "|lower }}{% endif %}

@@ -1,0 +1,13 @@
+{% extends "live/base.html" %}{% load daje %}
+{% block titolo %}{{ attivita }}{% endblock %}{% block classe %}dal-vivo stretta{% endblock %}
+{% block contenuto %}
+<div class="barra" data-sveglio><a href="{% url 'oggi' %}">← Oggi</a><span>Iniziata alle {{ attivita.inizio|date:"H:i" }}</span></div>
+<section class="attuale c-{{ attivita.tipo.colore }}" style="flex:1;justify-content:center;gap:28px">
+  <h1>{{ attivita }}</h1>
+  <div class="anello"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="96" style="stroke:var(--c)"></circle></svg>
+  <div class="centro"><span class="grosso num" data-secondi="{{ attivita.inizio|secondi_da }}">{{ attivita.durata|durata }}</span></div></div>
+  <form method="post" action="{% url 'live_termina' %}">{% csrf_token %}<button class="btn pieno grande">Ferma</button></form>
+  <p class="tenue">Distanza, percorso e dislivello li aggiungi dopo.</p>
+</section>
+<div class="fine"><form method="post" action="{% url 'live_annulla' %}" data-conferma="Annullare l'attività? Non verrà salvata." data-si="Sì, annulla">{% csrf_token %}<button class="testuale">Annulla attività</button></form></div>
+{% endblock %}

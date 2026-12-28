@@ -1,0 +1,308 @@
+from datetime import timedelta
+from decimal import Decimal
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from allenamenti.models import (
+    Attivita, Esercizio, EsercizioSvolto, Preset, Scheda, TipoAttivita, Utente, VoceScheda,
+)
+
+
+class Base(TestCase):
+    def setUp(self):
+        self.anna = Utente.objects.create_user("anna", password="x")
+        self.bruno = Utente.objects.create_user("bruno", password="x")
+        self.client.force_login(self.anna)
+        self.panca = Esercizio.objects.get(nome="Panca piana")
+        self.croci = Esercizio.objects.get(nome="Croci ai cavi")
+        self.tapis = Esercizio.objects.get(nome="Tapis roulant")
+        self.corsa = TipoAttivita.objects.get(codice="corsa")
+
+    def posta(self, nome, /, *args, **dati):
+        return self.client.post(reverse(nome, args=args), dati)
+
+    def scheda(self, utente=None, **extra):
+        return Scheda.objects.create(utente=utente or self.anna, nome="Petto", **extra)
+
+    def avvia(self):
+        """Allenamento con panca (4 serie) e tapis roulant."""
+        scheda = self.scheda()
+        VoceScheda.objects.create(
+            scheda=scheda, esercizio=self.panca, sezione="funzionale", serie=4, ripetizioni=10
+        )
+        VoceScheda.objects.create(scheda=scheda, esercizio=self.tapis, sezione="cardio", durata_min=15)
+        self.posta("scheda_inizia", scheda.pk)
+        attivita = Attivita.objects.get(utente=self.anna)
+        return attivita, *attivita.svolti.order_by("pk")
+
+
+class AccessoTest(Base):
+    def test_senza_accesso_si_va_al_login(self):
+        self.client.logout()
+        for nome in ("oggi", "schede", "esercizi", "attivita", "live"):
+            self.assertRedirects(
+                self.client.get(reverse(nome)), f"/accedi/?next={reverse(nome)}"
+            )
+
+    def test_registrazione(self):
+        self.client.logout()
+        r = self.posta(
+            "registrati", username="carla", password1="unaPassw0rd!", password2="unaPassw0rd!"
+        )
+        self.assertRedirects(r, "/")
+
+    def test_registrazione_chiusa(self):
+        self.client.logout()
+        with self.settings(REGISTRAZIONE_APERTA=False):
+            self.assertEqual(self.client.get("/registrati/").status_code, 404)
+
+    def test_dati_altrui_irraggiungibili(self):
+        scheda = self.scheda(self.bruno)
+        voce = VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
+        ora = timezone.now()
+        fatta = Attivita.objects.create(utente=self.bruno, tipo=self.corsa, inizio=ora, fine=ora)
+        svolto = EsercizioSvolto.objects.create(
+            attivita=fatta, esercizio=self.panca, sezione="funzionale"
+        )
+        privato = TipoAttivita.objects.create(nome="Segreto", utente=self.bruno)
+        for nome, pk in [
+            ("scheda", scheda.pk), ("scheda_modifica", scheda.pk),
+            ("attivita_dettaglio", fatta.pk), ("attivita_modifica", fatta.pk),
+            ("svolto_valori", svolto.pk),
+        ]:
+            self.assertEqual(self.client.get(reverse(nome, args=[pk])).status_code, 404, nome)
+        for nome, pk in [
+            ("scheda_elimina", scheda.pk), ("scheda_aggiungi", scheda.pk),
+            ("scheda_inizia", scheda.pk), ("voce_valori", voce.pk), ("voce_sposta", voce.pk),
+            ("voce_rimuovi", voce.pk), ("attivita_elimina", fatta.pk), ("svolto_valori", svolto.pk),
+        ]:
+            self.assertEqual(self.posta(nome, pk).status_code, 404, nome)
+        self.posta("attivita_nuova", tipo=privato.pk)
+        self.assertFalse(self.anna.attivita.exists())
+        self.assertNotContains(self.client.get("/attivita/nuova/"), "Segreto")
+
+
+class SchedeTest(Base):
+    def test_funzionale_chiede_i_muscoli(self):
+        r = self.posta("scheda_nuova", nome="Gambe", tipo="funzionale")
+        self.assertContains(r, "Scegli almeno un muscolo")
+        self.posta("scheda_nuova", nome="Gambe", tipo="funzionale", muscoli=[1])
+        self.assertEqual(self.anna.schede.get().sezioni, ["funzionale"])
+
+    def test_full_non_diventa_funzionale_perdendo_esercizi(self):
+        scheda = self.scheda()
+        VoceScheda.objects.create(scheda=scheda, esercizio=self.tapis, sezione="cardio")
+        r = self.posta("scheda_modifica", scheda.pk, nome="P", tipo="funzionale", muscoli=[1])
+        self.assertContains(r, "toglili prima")
+
+    def test_aggiungi_sposta_togli(self):
+        scheda = self.scheda()
+        for e in (self.panca, self.croci):
+            self.posta("scheda_aggiungi", scheda.pk, esercizio=e.pk, sezione="funzionale")
+        prima, seconda = scheda.voci.all()
+        self.posta("voce_sposta", seconda.pk, verso="su")
+        self.assertEqual(list(scheda.voci.all()), [seconda, prima])
+        self.posta("voce_sposta", seconda.pk, verso="su")
+        self.assertEqual(list(scheda.voci.all()), [seconda, prima])
+        self.posta("voce_rimuovi", seconda.pk)
+        self.assertEqual(list(scheda.voci.all()), [prima])
+
+    def test_valori_salvati_o_rifiutati(self):
+        scheda = self.scheda()
+        voce = VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
+        url, testa = reverse("voce_valori", args=[voce.pk]), {"X-Requested-With": "fetch"}
+        p = f"v{voce.pk}-"
+        r = self.client.post(url, {p + "serie": 4, p + "peso": "62.5"}, headers=testa)
+        self.assertEqual(r.json(), {"errori": {}})
+        r = self.client.post(url, {p + "serie": 99}, headers=testa)
+        self.assertEqual(r.status_code, 400)
+        voce.refresh_from_db()
+        self.assertEqual((voce.serie, voce.peso), (4, Decimal("62.5")))
+
+    def test_pagina_mostra_il_preset(self):
+        Preset.objects.create(utente=self.anna, esercizio=self.panca, peso=Decimal("60.00"))
+        scheda = self.scheda()
+        VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
+        self.assertContains(self.client.get(scheda.get_absolute_url()), 'placeholder="60"')
+
+
+class LiveTest(Base):
+    def test_valori_scheda_poi_preset(self):
+        Preset.objects.create(utente=self.anna, esercizio=self.panca, serie=3, peso=60)
+        Preset.objects.create(utente=self.bruno, esercizio=self.panca, peso=100)
+        _, panca, _ = self.avvia()
+        self.assertEqual((panca.serie, panca.ripetizioni, panca.peso), (4, 10, 60))
+
+    def test_serie_dopo_serie(self):
+        _, panca, _ = self.avvia()
+        self.posta("svolto_azione", panca.pk, "inizia")
+        for _ in range(2):  # doppio tocco
+            self.posta("svolto_azione", panca.pk, "serie", numero=1)
+        panca.refresh_from_db()
+        self.assertEqual(panca.serie_fatte, 1)
+        self.assertTrue(panca.in_corso)
+        self.assertContains(self.client.get("/live/"), "Serie 2 fatta")
+        self.posta("svolto_azione", panca.pk, "serie", numero=4)
+        panca.refresh_from_db()
+        self.assertTrue(panca.fatto)
+        self.assertLess(panca.inizio, panca.fine)
+
+    def test_un_solo_esercizio_in_corso(self):
+        _, panca, tapis = self.avvia()
+        self.posta("svolto_azione", panca.pk, "inizia")
+        r = self.client.post(reverse("svolto_azione", args=[tapis.pk, "inizia"]), follow=True)
+        self.assertContains(r, "Prima chiudi l&#x27;esercizio in corso")
+        tapis.refresh_from_db()
+        self.assertIsNone(tapis.inizio)
+
+    def test_conferma_diretta_parte_dal_precedente(self):
+        attivita, panca, tapis = self.avvia()
+        self.posta("svolto_azione", panca.pk, "conferma")
+        self.posta("svolto_azione", tapis.pk, "conferma")
+        panca.refresh_from_db(), tapis.refresh_from_db()
+        self.assertEqual(panca.inizio, attivita.inizio)
+        self.assertEqual(tapis.inizio, panca.fine)
+
+    def test_conferma_durante_un_altro_esercizio(self):
+        _, panca, tapis = self.avvia()
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.posta("svolto_azione", tapis.pk, "conferma")
+        tapis.refresh_from_db()
+        self.assertTrue(tapis.fatto)
+
+    def test_aggiungi_togli_riapri(self):
+        attivita, panca, tapis = self.avvia()
+        self.posta("live_aggiungi", "riscaldamento", esercizio=self.croci.pk)
+        self.assertEqual(attivita.svolti.filter(sezione="riscaldamento").count(), 1)
+        for _ in range(2):
+            self.assertRedirects(self.posta("svolto_azione", tapis.pk, "rimuovi"), "/live/")
+        self.posta("svolto_azione", panca.pk, "conferma")
+        self.posta("svolto_azione", panca.pk, "azzera")
+        panca.refresh_from_db()
+        self.assertEqual((panca.inizio, panca.fine, panca.serie_fatte), (None, None, 0))
+        self.assertEqual(attivita.scheda.voci.count(), 2)
+
+    def test_cambia_valori_e_preset(self):
+        _, panca, _ = self.avvia()
+        self.posta("svolto_valori", panca.pk, serie=3, ripetizioni=8, peso="65")
+        self.assertFalse(Preset.objects.exists())
+        self.posta("svolto_valori", panca.pk, serie=3, ripetizioni=8, peso="65", preset=1)
+        self.assertEqual(Preset.objects.get(utente=self.anna).peso, 65)
+
+    def test_una_sola_attivita_per_volta(self):
+        self.avvia()
+        self.posta("live_libero")
+        self.posta("attivita_nuova", tipo=self.corsa.pk)
+        self.assertEqual(self.anna.attivita.count(), 1)
+
+    def test_termina(self):
+        attivita, panca, tapis = self.avvia()
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.posta("svolto_azione", panca.pk, "serie", numero=2)
+        self.assertContains(self.client.get("/live/termina/"), "con 2 serie su 4")
+        r = self.posta("live_termina")
+        self.assertRedirects(r, attivita.get_absolute_url())
+        attivita.refresh_from_db(), panca.refresh_from_db(), tapis.refresh_from_db()
+        self.assertLessEqual(panca.fine, attivita.fine)
+        self.assertEqual(panca.serie_fatte, 2)
+        self.assertFalse(tapis.fatto)
+        self.assertContains(self.client.get(attivita.get_absolute_url()), "fatte 2 serie su 4")
+
+    def test_annulla(self):
+        self.avvia()
+        self.posta("live_annulla")
+        self.assertFalse(Attivita.objects.exists())
+
+
+class AttivitaTest(Base):
+    def test_inizia_ferma_completa(self):
+        self.assertRedirects(self.posta("attivita_nuova", tipo=self.corsa.pk), "/live/")
+        corsa = self.anna.attivita.get()
+        modifica = reverse("attivita_modifica", args=[corsa.pk])
+        self.assertRedirects(self.posta("live_termina"), modifica)
+        corsa.refresh_from_db()
+        locale = {
+            c: timezone.localtime(getattr(corsa, c)).strftime("%Y-%m-%dT%H:%M:%S")
+            for c in ("inizio", "fine")
+        }
+        r = self.client.post(modifica, {**locale, "distanza_km": "5.2", "dislivello_pos": 80})
+        self.assertRedirects(r, corsa.get_absolute_url())
+        dopo = self.anna.attivita.get()
+        self.assertEqual((dopo.inizio, dopo.fine), (corsa.inizio, corsa.fine))
+        self.assertContains(self.client.get(corsa.get_absolute_url()), "5,2 km")
+
+    def test_orari_impossibili(self):
+        ora = timezone.now()
+        corsa = Attivita.objects.create(utente=self.anna, tipo=self.corsa, inizio=ora, fine=ora)
+        r = self.posta(
+            "attivita_modifica", corsa.pk, inizio="2026-01-02T10:00:00", fine="2026-01-02T09:00:00"
+        )
+        self.assertContains(r, "La fine deve venire dopo")
+
+    def test_orari_che_tagliano_gli_esercizi(self):
+        attivita, panca, _ = self.avvia()
+        self.posta("svolto_azione", panca.pk, "conferma")
+        self.posta("live_termina")
+        prima = timezone.localtime() - timedelta(days=1)
+        r = self.posta(
+            "attivita_modifica", attivita.pk,
+            inizio=prima.strftime("%Y-%m-%dT%H:%M:%S"), fine=prima.strftime("%Y-%m-%dT%H:%M:%S"),
+        )
+        self.assertContains(r, "fuori dall")
+
+    def test_tipo_personale_non_si_duplica(self):
+        self.posta("attivita_nuova", altro="Nuoto")
+        self.posta("live_annulla")
+        self.posta("attivita_nuova", altro="nuoto")
+        self.assertEqual(TipoAttivita.objects.filter(utente=self.anna).count(), 1)
+        self.posta("live_annulla")
+        self.posta("attivita_nuova", altro="corsa")
+        self.assertEqual(self.anna.attivita.get().tipo, self.corsa)
+
+
+class PagineTest(Base):
+    def test_pagine_piene_e_vuote(self):
+        nomi = ("oggi", "schede", "scheda_nuova", "esercizi", "attivita", "attivita_nuova")
+        for nome in nomi:
+            self.assertEqual(self.client.get(reverse(nome)).status_code, 200)
+        self.scheda(giorno=timezone.localdate().weekday())
+        self.posta("attivita_nuova", tipo=self.corsa.pk)
+        self.posta("live_termina")
+        for nome in nomi:
+            self.assertEqual(self.client.get(reverse(nome)).status_code, 200)
+        self.assertContains(self.client.get("/"), "La scheda di oggi")
+        for e in (self.panca, self.tapis):
+            self.assertEqual(self.client.get(e.get_absolute_url()).status_code, 200)
+
+    def test_preset(self):
+        self.posta("esercizio", self.panca.pk, serie=4, ripetizioni=10, peso="60")
+        self.posta("esercizio", self.panca.pk, serie=4, ripetizioni=10, peso="62.5")
+        self.assertContains(self.client.get("/esercizi/"), "Preset: 4 × 10 · 62,5 kg")
+
+    def test_backoffice(self):
+        self.client.force_login(Utente.objects.create_superuser("capo", password="x"))
+        for modello in ("esercizio", "muscolo", "tipoattivita", "utente"):
+            url = reverse(f"admin:allenamenti_{modello}_changelist")
+            self.assertEqual(self.client.get(url).status_code, 200, modello)
+        url = reverse("admin:allenamenti_esercizio_change", args=[self.panca.pk])
+        self.assertContains(self.client.get(url), "Nessuna GIF caricata")
+
+    def test_carica_gif(self):
+        self.client.force_login(Utente.objects.create_superuser("capo", password="x"))
+        url = reverse("admin:allenamenti_esercizio_change", args=[self.panca.pk])
+        dati = {"nome": "Panca piana", "tipo": "pesi", "macchina": "", "muscoli": [1], "attivo": "on"}
+        with TemporaryDirectory() as cartella, self.settings(MEDIA_ROOT=cartella):
+            for formato, accettato in (("png", False), ("gif", True)):
+                file = BytesIO()
+                Image.new("RGB", (4, 4), "red").save(file, formato)
+                file.seek(0)
+                file.name = f"panca.{formato}"
+                self.client.post(url, {**dati, "gif": file})
+                self.panca.refresh_from_db()
+                self.assertEqual(bool(self.panca.gif), accettato, formato)
+            self.assertContains(self.client.get(self.panca.get_absolute_url()), self.panca.gif.url)

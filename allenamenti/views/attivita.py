@@ -1,0 +1,121 @@
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_not_required
+from django.core.paginator import Paginator
+from django.db.models import Count
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
+from ..models import Scheda, Sezione, TipoAttivita
+from ..servizi import AttivitaGiaInCorso, inizia_attivita
+
+
+@login_not_required
+def registrati(request):
+    if request.user.is_authenticated:
+        return redirect("oggi")
+    if not settings.REGISTRAZIONE_APERTA:
+        raise Http404
+    form = RegistrazioneForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        login(request, form.save())
+        return redirect("oggi")
+    return render(request, "registration/registrati.html", {"form": form})
+
+
+def oggi(request):
+    data = timezone.localdate()
+    lunedi = data - timedelta(days=data.weekday())
+    schede = list(request.user.schede.annotate(n=Count("voci")).prefetch_related("muscoli"))
+    settimana = list(
+        request.user.attivita.concluse()
+        .filter(inizio__date__gte=lunedi, inizio__date__lt=lunedi + timedelta(days=7))
+        .select_related("tipo")
+        .order_by("inizio")
+    )
+    giorni = []
+    for n, nome in Scheda.GIORNI:
+        giorno = lunedi + timedelta(days=n)
+        giorni.append(
+            {
+                "nome": nome,
+                "data": giorno,
+                "oggi": giorno == data,
+                "fatte": [a for a in settimana if timezone.localdate(a.inizio) == giorno],
+                "previste": [s for s in schede if s.giorno == n],
+            }
+        )
+    contesto = {
+        "data": data,
+        "giorni": giorni,
+        "schede_oggi": [s for s in schede if s.giorno == data.weekday()],
+        "altre_schede": [s for s in schede if s.giorno != data.weekday()],
+        "tipi": TipoAttivita.objects.per(request.user).exclude(codice=TipoAttivita.PALESTRA),
+        "totale": len(settimana),
+        "tempo": sum((a.durata for a in settimana), timedelta()),
+    }
+    return render(request, "oggi.html", contesto)
+
+
+def nuova(request):
+    form = NuovaAttivitaForm(request.user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            attivita = inizia_attivita(request.user, form.tipo_scelto())
+        except AttivitaGiaInCorso:
+            messages.error(request, "Hai già un'attività in corso: chiudila prima di iniziarne un'altra.")
+        else:
+            messages.success(request, f"{attivita.titolo}: si parte!")
+        return redirect("live")
+    tipi = TipoAttivita.objects.per(request.user)
+    return render(request, "attivita/nuova.html", {"form": form, "tipi": tipi})
+
+
+def storico(request):
+    concluse = (
+        request.user.attivita.concluse().select_related("tipo").annotate(n=Count("svolti__fine"))
+    )
+    pagina = Paginator(concluse, 30).get_page(request.GET.get("pagina"))
+    return render(request, "attivita/elenco.html", {"pagina": pagina})
+
+
+def _conclusa(request, pk):
+    return get_object_or_404(
+        request.user.attivita.concluse().select_related("tipo", "scheda"), pk=pk
+    )
+
+
+def dettaglio(request, pk):
+    attivita = _conclusa(request, pk)
+    svolti = list(attivita.svolti.select_related("esercizio"))
+    fatti = sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio)
+    contesto = {
+        "attivita": attivita,
+        "fatti": fatti,
+        "saltati": [s for s in svolti if not s.fatto],
+        "sezioni": Sezione,
+    }
+    return render(request, "attivita/dettaglio.html", contesto)
+
+
+def modifica(request, pk):
+    attivita = _conclusa(request, pk)
+    form = AttivitaForm(request.POST or None, instance=attivita)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Attività salvata.")
+        return redirect(attivita)
+    return render(request, "attivita/form.html", {"form": form, "attivita": attivita})
+
+
+@require_POST
+def elimina(request, pk):
+    _conclusa(request, pk).delete()
+    messages.success(request, "Attività eliminata.")
+    return redirect("attivita")

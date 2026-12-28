@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titolo %}Accedi{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<h1>{{ APP_NAME }}</h1>
+<p class="tenue">Pianifica gli allenamenti e registrali mentre li fai.</p>
+<form method="post" class="modulo">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="errore">{{ e }}</p>{% endfor %}
+  {% for campo in form %}{% include "pezzi/campo.html" %}{% endfor %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn pieno grande">Accedi</button>
+</form>
+{% if REGISTRAZIONE_APERTA %}<p>Non hai un account? <a href="{% url 'registrati' %}">Registrati</a></p>{% endif %}
+{% endblock %}

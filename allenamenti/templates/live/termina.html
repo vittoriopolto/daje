@@ -1,0 +1,9 @@
+{% extends "live/base.html" %}{% load daje %}
+{% block titolo %}Termina{% endblock %}{% block classe %}dal-vivo stretta{% endblock %}
+{% block contenuto %}
+<div class="barra"><a href="{% url 'live' %}">← Torna all'allenamento</a></div>
+<h1>Hai finito?</h1>
+<p>{{ attivita }}, <span class="num" data-secondi="{{ attivita.inizio|secondi_da }}">{{ attivita.durata|durata }}</span></p>
+{% if mancanti %}<div class="riquadro pila"><h2>Non ancora confermati</h2><ul class="pila">{% for s in mancanti %}<li>{{ s.esercizio }}{% if s.in_corso %} <small>in corso: si chiude adesso{% if s.serie %}, con {{ s.serie_fatte }} serie su {{ s.serie }}{% endif %}</small>{% else %} <small>resterà tra i non fatti</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post">{% csrf_token %}<button class="btn pieno grande">Termina allenamento</button></form>
+{% endblock %}

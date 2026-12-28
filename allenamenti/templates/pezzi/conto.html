@@ -1,0 +1,2 @@
+{% if user.is_staff %}<a href="{% url 'admin:index' %}">Backoffice</a>{% endif %}
+<form method="post" action="{% url 'esci' %}">{% csrf_token %}<button class="testuale">Esci ({{ user.first_name|default:user.username }})</button></form>

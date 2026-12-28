@@ -1,0 +1,7 @@
+{% extends "live/base.html" %}
+{% block titolo %}Aggiungi esercizio{% endblock %}
+{% block contenuto %}
+<div class="barra"><a href="{% url 'live' %}">← Torna all'allenamento</a></div>
+<h1>Aggiungi in {{ sezione.label|lower }}</h1>
+<form class="catalogo" method="post">{% csrf_token %}{% include "pezzi/catalogo.html" with azione="aggiungi" %}</form>
+{% endblock %}

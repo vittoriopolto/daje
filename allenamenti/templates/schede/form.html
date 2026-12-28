@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titolo %}{% if scheda %}Modifica scheda{% else %}Nuova scheda{% endif %}{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<h1>{% if scheda %}Modifica scheda{% else %}Nuova scheda{% endif %}</h1>
+<form method="post" class="modulo">{% csrf_token %}
+  {% include "pezzi/campo.html" with campo=form.nome %}
+  {% include "pezzi/scelte.html" with campo=form.tipo %}
+  <p class="aiuto">Full ha tre sezioni: riscaldamento, funzionale e cardio. Funzionale è dedicata a un gruppo di muscoli.</p>
+  {% include "pezzi/scelte.html" with campo=form.muscoli id="blocco-muscoli" %}
+  {% include "pezzi/campo.html" with campo=form.giorno %}
+  <button class="btn pieno grande">{% if scheda %}Salva{% else %}Crea e scegli gli esercizi{% endif %}</button>
+</form>
+{% endblock %}

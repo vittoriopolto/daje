@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% load daje %}
+{% block titolo %}{{ attivita }}{% endblock %}{% block classe %}stretta{% endblock %}
+{% block contenuto %}
+<div><h1>{{ attivita }}</h1><p class="tenue">Durata <span class="num">{{ attivita.durata|durata }}</span>. È già salvata: completa quello che ti serve.</p></div>
+<form method="post" class="modulo">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="errore">{{ e }}</p>{% endfor %}
+  {% for campo in form %}{% include "pezzi/campo.html" %}{% endfor %}
+  <button class="btn pieno grande">Salva</button>
+  <a class="btn" href="{{ attivita.get_absolute_url }}">Lascia così</a>
+</form>
+{% endblock %}
