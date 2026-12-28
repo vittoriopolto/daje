@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from .views import attivita, catalogo, live, schede
+from .views import atleti, attivita, catalogo, live, schede
 
 urlpatterns = [
     path("", attivita.oggi, name="oggi"),
@@ -19,6 +19,9 @@ urlpatterns = [
     path("voci/<int:pk>/valori/", schede.voce_valori, name="voce_valori"),
     path("voci/<int:pk>/sposta/", schede.voce_sposta, name="voce_sposta"),
     path("voci/<int:pk>/rimuovi/", schede.voce_rimuovi, name="voce_rimuovi"),
+    # Atleti del trainer
+    path("atleti/", atleti.elenco, name="atleti"),
+    path("atleti/<int:pk>/togli/", atleti.togli, name="atleta_togli"),
     # Catalogo e preset
     path("esercizi/", catalogo.elenco, name="esercizi"),
     path("esercizi/nuovo/", catalogo.nuovo, name="esercizio_nuovo"),

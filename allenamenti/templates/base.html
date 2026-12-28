@@ -15,6 +15,7 @@
   <a class="marchio" href="{% url 'oggi' %}">{{ APP_NAME }}</a>
   {% if user.ruolo_utente %}<a href="{% url 'oggi' %}"{% if v == "oggi" %} aria-current="page"{% endif %}>Oggi</a>{% endif %}
   <a href="{% url 'schede' %}"{% if "sched" in v %} aria-current="page"{% endif %}>Schede</a>
+  {% if user.ruolo_trainer %}<a href="{% url 'atleti' %}"{% if "atlet" in v %} aria-current="page"{% endif %}>Atleti</a>{% endif %}
   <a href="{% url 'esercizi' %}"{% if "eserciz" in v %} aria-current="page"{% endif %}>Esercizi</a>
   {% if user.ruolo_utente %}<a href="{% url 'attivita' %}"{% if "attivita" in v %} aria-current="page"{% endif %}>Attività</a>{% endif %}
   <div class="conto">{% include "pezzi/conto.html" %}</div>

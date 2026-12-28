@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titolo %}{{ scheda.nome }}{% endblock %}{% block classe %}stretta{% endblock %}
 {% block contenuto %}
-<div><h1>{{ scheda.nome }}</h1><p class="tenue">{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
+<div><h1>{{ scheda.nome }}</h1><p class="tenue">{% if scheda.da_trainer %}Di {{ scheda.da_trainer.nome }}. {% endif %}{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
 <form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno grande">Inizia allenamento</button></form>
 {% for sezione, voci in sezioni %}{% if voci %}
 <section class="sezione s-{{ sezione.value }}"><h2>{{ sezione.label }}</h2>

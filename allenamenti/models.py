@@ -32,6 +32,10 @@ class Utente(AbstractUser):
         "accesso trainer", default=False, help_text="Crea le schede e nuovi esercizi."
     )
 
+    atleti = models.ManyToManyField(
+        "self", symmetrical=False, related_name="trainer", blank=True, verbose_name="atleti seguiti"
+    )
+
     objects = UtenteManager()
 
     class Meta:
@@ -42,6 +46,13 @@ class Utente(AbstractUser):
         super().clean()
         if not self.ruolo_utente and not self.ruolo_trainer:
             raise ValidationError("Accendi almeno un accesso: utente, trainer o entrambi.")
+
+    @property
+    def nome(self):
+        return self.first_name or self.username
+
+    def atleti_attivi(self):
+        return self.atleti.filter(is_active=True, ruolo_utente=True).order_by("first_name", "username")
 
 
 class Colore(models.TextChoices):
@@ -254,6 +265,12 @@ class Preset(Valori):
 
 
 class SchedaQuerySet(models.QuerySet):
+    def modificabili_da(self, trainer):
+        """Le proprie e quelle scritte per gli atleti che segue ancora."""
+        return self.filter(
+            Q(utente=trainer) | Q(autore=trainer, utente__in=trainer.atleti_attivi())
+        )
+
     def con_conteggio(self):
         # Con un conteggio Django ignora l'ordinamento del modello: va richiesto.
         return self.annotate(n=models.Count("voci")).order_by(*Scheda._meta.ordering)
@@ -275,6 +292,9 @@ class Scheda(models.Model):
     ]
 
     utente = models.ForeignKey(Utente, on_delete=models.CASCADE, related_name="schede")
+    autore = models.ForeignKey(
+        Utente, on_delete=models.SET_NULL, null=True, blank=True, related_name="schede_scritte"
+    )
     nome = models.CharField(max_length=60)
     tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.FULL)
     giorno = models.PositiveSmallIntegerField(choices=GIORNI, null=True, blank=True)
@@ -294,6 +314,10 @@ class Scheda(models.Model):
 
     def get_absolute_url(self):
         return reverse("scheda", args=[self.pk])
+
+    @property
+    def da_trainer(self):
+        return self.autore if self.autore_id != self.utente_id else None
 
     @property
     def sezioni(self):

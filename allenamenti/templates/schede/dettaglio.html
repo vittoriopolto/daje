@@ -2,9 +2,9 @@
 {% block titolo %}{{ scheda.nome }}{% endblock %}
 {% block contenuto %}
 <div class="testata">
-  <div><h1>{{ scheda.nome }}</h1><p class="tenue">{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
+  <div><h1>{{ scheda.nome }}</h1><p class="tenue">{% if scheda.utente != user %}Per {{ scheda.utente.nome }}. {% elif scheda.da_trainer %}Di {{ scheda.da_trainer.nome }}. {% endif %}{{ scheda.get_tipo_display }}{% if scheda.giorno is not None %}, {{ scheda.get_giorno_display|lower }}{% endif %}{% if scheda.muscoli.all %}: {{ scheda.muscoli.all|join:", "|lower }}{% endif %}</p></div>
   <div class="fila">
-    <form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno">Inizia allenamento</button></form>
+    {% if scheda.utente == user and user.ruolo_utente %}<form method="post" action="{% url 'scheda_inizia' scheda.pk %}">{% csrf_token %}<button class="btn pieno">Inizia allenamento</button></form>{% endif %}
     <a class="btn" href="{% url 'scheda_modifica' scheda.pk %}">Modifica</a>
     <form method="post" action="{% url 'scheda_elimina' scheda.pk %}" data-conferma="Eliminare la scheda «{{ scheda.nome }}»? Gli allenamenti già fatti restano.">{% csrf_token %}<button class="testuale">Elimina</button></form>
   </div>
@@ -30,7 +30,7 @@
     {% empty %}<p class="vuoto">Ancora nessun esercizio. Scegli «{{ sezione.label }}» nel catalogo e premi +.</p>{% endfor %}
     </section>
   {% endfor %}
-  {% if totale %}<p class="aiuto">I campi vuoti seguono il tuo preset, mostrato in grigio. Scrivi un valore solo se in questa scheda deve essere diverso.</p>{% endif %}
+  {% if totale %}<p class="aiuto">I campi vuoti seguono il {% if scheda.utente == user %}tuo preset{% else %}preset di {{ scheda.utente.nome }}{% endif %}, mostrato in grigio. Scrivi un valore solo se in questa scheda deve essere diverso.</p>{% endif %}
   </div>
   <form class="catalogo" method="post" action="{% url 'scheda_aggiungi' scheda.pk %}" data-parziale="#blocchi">{% csrf_token %}
     <div class="testata"><h2>Aggiungi esercizi</h2><a href="{% url 'esercizio_nuovo' %}">Crea nuovo</a></div>

@@ -8,17 +8,26 @@ from ..forms import SchedaForm, form_valori
 from ..models import Esercizio, Scheda, VoceScheda, formatta_numero, riepilogo
 from ..permessi import solo_trainer
 from ..servizi import preset_di, prossimo_ordine, valori_effettivi
+from .atleti import con_schede
 from .catalogo import catalogo_per
 
 
 def elenco(request):
-    schede = request.user.schede.con_conteggio().prefetch_related("muscoli")
-    return render(request, "schede/elenco.html", {"schede": schede})
+    mie = request.user.schede.con_conteggio().select_related("autore").prefetch_related("muscoli")
+    atleti = con_schede(request.user) if request.user.ruolo_trainer else []
+    return render(request, "schede/elenco.html", {"schede": mie, "atleti": atleti})
 
 
 @solo_trainer
 def nuova(request):
-    form = SchedaForm(request.POST or None, instance=Scheda(utente=request.user))
+    if not request.user.ruolo_utente and not request.user.atleti_attivi().exists():
+        messages.error(request, "Prima aggiungi un atleta: poi puoi creare le sue schede.")
+        return redirect("atleti")
+    form = SchedaForm(
+        request.POST or None,
+        instance=Scheda(autore=request.user),
+        initial={"utente": request.GET.get("per")},
+    )
     if request.method == "POST" and form.is_valid():
         return redirect(form.save())
     return render(request, "schede/form.html", {"form": form})
@@ -26,7 +35,7 @@ def nuova(request):
 
 @solo_trainer
 def modifica(request, pk):
-    scheda = get_object_or_404(request.user.schede, pk=pk)
+    scheda = get_object_or_404(Scheda.objects.modificabili_da(request.user), pk=pk)
     form = SchedaForm(request.POST or None, instance=scheda)
     if request.method == "POST" and form.is_valid():
         return redirect(form.save())
@@ -36,16 +45,22 @@ def modifica(request, pk):
 @require_POST
 @solo_trainer
 def elimina(request, pk):
-    scheda = get_object_or_404(request.user.schede, pk=pk)
+    scheda = get_object_or_404(Scheda.objects.modificabili_da(request.user), pk=pk)
     scheda.delete()
     messages.success(request, f"Scheda «{scheda.nome}» eliminata. Gli allenamenti fatti restano.")
     return redirect("schede")
 
 
+def _visibili(utente):
+    if utente.ruolo_trainer:
+        return Scheda.objects.modificabili_da(utente)
+    return utente.schede
+
+
 def dettaglio(request, pk):
-    scheda = get_object_or_404(request.user.schede, pk=pk)
+    scheda = get_object_or_404(_visibili(request.user), pk=pk)
     voci = list(scheda.voci.select_related("esercizio").prefetch_related("esercizio__muscoli"))
-    preset = preset_di(request.user, [v.esercizio_id for v in voci])
+    preset = preset_di(scheda.utente, [v.esercizio_id for v in voci])
     for voce in voci:
         mio = preset.get(voce.esercizio_id)
         voce.form = form_valori(VoceScheda, voce.esercizio, instance=voce, prefix=f"v{voce.pk}")
@@ -63,7 +78,7 @@ def dettaglio(request, pk):
         "scheda": scheda,
         "sezioni": sezioni,
         "totale": len(voci),
-        **catalogo_per(request.user),
+        **catalogo_per(scheda.utente),
     }
     return render(request, "schede/dettaglio.html", contesto)
 
@@ -71,7 +86,7 @@ def dettaglio(request, pk):
 @require_POST
 @solo_trainer
 def aggiungi(request, pk):
-    scheda = get_object_or_404(request.user.schede, pk=pk)
+    scheda = get_object_or_404(Scheda.objects.modificabili_da(request.user), pk=pk)
     esercizio = get_object_or_404(Esercizio, pk=request.POST.get("esercizio"), attivo=True)
     sezione = request.POST.get("sezione")
     if sezione not in scheda.sezioni:
@@ -87,7 +102,10 @@ def aggiungi(request, pk):
 
 def _voce(request, pk):
     return get_object_or_404(
-        VoceScheda.objects.select_related("esercizio", "scheda"), pk=pk, scheda__utente=request.user
+        VoceScheda.objects.select_related("esercizio", "scheda").filter(
+            scheda__in=Scheda.objects.modificabili_da(request.user)
+        ),
+        pk=pk,
     )
 
 

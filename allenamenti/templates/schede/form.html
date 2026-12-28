@@ -3,6 +3,7 @@
 {% block contenuto %}
 <h1>{% if scheda %}Modifica scheda{% else %}Nuova scheda{% endif %}</h1>
 <form method="post" class="modulo">{% csrf_token %}
+  {% if form.utente.is_hidden %}{{ form.utente }}{% elif form.utente %}{% include "pezzi/campo.html" with campo=form.utente %}{% endif %}
   {% include "pezzi/campo.html" with campo=form.nome %}
   {% include "pezzi/scelte.html" with campo=form.tipo %}
   <p class="aiuto">Full ha tre sezioni: riscaldamento, funzionale e cardio. Funzionale è dedicata a un gruppo di muscoli.</p>

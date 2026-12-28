@@ -90,9 +90,9 @@ class AccessoTest(Base):
 
 class SchedeTest(Base):
     def test_funzionale_chiede_i_muscoli(self):
-        r = self.posta("scheda_nuova", nome="Gambe", tipo="funzionale")
+        r = self.posta("scheda_nuova", utente=self.anna.pk, nome="Gambe", tipo="funzionale")
         self.assertContains(r, "Scegli almeno un muscolo")
-        self.posta("scheda_nuova", nome="Gambe", tipo="funzionale", muscoli=[1])
+        self.posta("scheda_nuova", utente=self.anna.pk, nome="Gambe", tipo="funzionale", muscoli=[1])
         self.assertEqual(self.anna.schede.get().sezioni, ["funzionale"])
 
     def test_full_non_diventa_funzionale_perdendo_esercizi(self):
@@ -357,6 +357,7 @@ class RuoliTest(Base):
         self.imposta(False, True)
         scheda = self.scheda()
         self.assertRedirects(self.client.get("/"), "/schede/")
+        self.anna.atleti.add(self.bruno)
         self.assertEqual(self.stato("scheda_nuova"), 200)
         self.assertEqual(self.posta("scheda_inizia", scheda.pk).status_code, 403)
         for nome in ("live", "attivita", "attivita_nuova"):
@@ -379,3 +380,67 @@ class RuoliTest(Base):
     def test_superuser_ha_entrambi(self):
         capo = Utente.objects.create_superuser("capo", password="x")
         self.assertTrue(capo.ruolo_utente and capo.ruolo_trainer)
+
+
+class TrainerTest(Base):
+    """Anna fa la trainer, Bruno è solo utente."""
+
+    def scheda_per_bruno(self):
+        self.anna.atleti.add(self.bruno)
+        self.posta("scheda_nuova", utente=self.bruno.pk, nome="Forza", tipo="full")
+        return self.bruno.schede.get()
+
+    def test_aggiungi_atleta(self):
+        self.posta("atleti", username="BRUNO")
+        self.assertEqual(list(self.anna.atleti.all()), [self.bruno])
+        self.assertFalse(self.bruno.atleti.exists())
+        for nome, errore in [
+            ("bruno", "Segui già"), ("anna", "Questo sei tu"), ("nessuno", "Non trovo"),
+        ]:
+            self.assertContains(self.posta("atleti", username=nome), errore)
+
+    def test_solo_utente_non_ha_atleti(self):
+        self.client.force_login(self.bruno)
+        self.assertEqual(self.client.get("/atleti/").status_code, 403)
+        self.assertNotContains(self.client.get("/"), "Atleti")
+
+    def test_scheda_per_un_atleta(self):
+        Preset.objects.create(utente=self.bruno, esercizio=self.panca, peso=80)
+        Preset.objects.create(utente=self.anna, esercizio=self.panca, peso=30)
+        scheda = self.scheda_per_bruno()
+        self.posta("scheda_aggiungi", scheda.pk, esercizio=self.panca.pk, sezione="funzionale")
+        pagina = self.client.get(scheda.get_absolute_url())
+        self.assertContains(pagina, 'placeholder="80"')
+        self.assertNotContains(pagina, "Inizia allenamento")
+        self.assertEqual(self.posta("scheda_inizia", scheda.pk).status_code, 404)
+
+        self.client.force_login(self.bruno)
+        self.assertContains(self.client.get("/schede/"), "di anna")
+        self.posta("scheda_inizia", scheda.pk)
+        self.assertEqual(self.bruno.attivita.get().svolti.get().peso, 80)
+
+    def test_solo_per_chi_segue(self):
+        self.posta("scheda_nuova", utente=self.bruno.pk, nome="Forza", tipo="full")
+        self.assertFalse(Scheda.objects.exists())
+
+    def test_tolto_l_atleta_la_scheda_resta_ma_non_si_modifica(self):
+        scheda = self.scheda_per_bruno()
+        self.posta("atleta_togli", self.bruno.pk)
+        self.assertEqual(self.client.get(scheda.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.posta("scheda_elimina", scheda.pk).status_code, 404)
+        self.client.force_login(self.bruno)
+        self.assertEqual(self.client.get(scheda.get_absolute_url()).status_code, 200)
+
+    def test_un_trainer_non_vede_le_schede_di_un_altro(self):
+        scheda = self.scheda_per_bruno()
+        carla = Utente.objects.create_user("carla", password="x", ruolo_trainer=True)
+        carla.atleti.add(self.bruno)
+        self.client.force_login(carla)
+        self.assertNotContains(self.client.get("/schede/"), "Forza")
+        self.assertEqual(self.client.get(scheda.get_absolute_url()).status_code, 404)
+
+    def test_solo_trainer_senza_atleti(self):
+        self.anna.ruolo_utente = False
+        self.anna.save()
+        self.assertRedirects(self.client.get("/schede/nuova/"), "/atleti/")
+        self.assertContains(self.client.get("/schede/"), "Aggiungi il primo")

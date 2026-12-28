@@ -35,7 +35,7 @@ def oggi(request):
         return redirect("schede")
     data = timezone.localdate()
     lunedi = data - timedelta(days=data.weekday())
-    schede = list(request.user.schede.con_conteggio().prefetch_related("muscoli"))
+    schede = list(request.user.schede.con_conteggio().select_related("autore").prefetch_related("muscoli"))
     settimana = list(
         request.user.attivita.concluse()
         .filter(inizio__date__gte=lunedi, inizio__date__lt=lunedi + timedelta(days=7))

@@ -31,7 +31,8 @@ class EsercizioForm(forms.ModelForm):
 class SchedaForm(forms.ModelForm):
     class Meta:
         model = Scheda
-        fields = ["nome", "tipo", "giorno", "muscoli"]
+        fields = ["utente", "nome", "tipo", "giorno", "muscoli"]
+        labels = {"utente": "Per chi"}
         widgets = {
             "nome": forms.TextInput(attrs={"placeholder": "Es. Petto e tricipiti"}),
             "tipo": forms.RadioSelect,
@@ -40,6 +41,21 @@ class SchedaForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        trainer = self.instance.autore
+        if self.instance.pk:
+            # I valori sono pensati per una persona: la scheda non cambia destinatario.
+            del self.fields["utente"]
+        else:
+            atleti = list(trainer.atleti_attivi())
+            persone = ([trainer] if trainer.ruolo_utente else []) + atleti
+            campo = self.fields["utente"]
+            campo.queryset = Utente.objects.filter(pk__in=[p.pk for p in persone])
+            campo.choices = [
+                (p.pk, "Per me" if p == trainer else f"{p.nome} ({p.username})") for p in persone
+            ]
+            if not atleti:
+                campo.widget = campo.hidden_widget()
+                self.initial["utente"] = trainer.pk
         self.fields["giorno"].choices = [("", "Nessun giorno fisso"), *Scheda.GIORNI]
 
     def clean(self):
@@ -74,6 +90,32 @@ def salva_preset(utente, esercizio, valori):
     Preset.objects.update_or_create(
         utente=utente, esercizio=esercizio, defaults={c: valori[c] for c in campi}
     )
+
+
+class AtletaForm(forms.Form):
+    username = forms.CharField(
+        label="Nome utente",
+        max_length=150,
+        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "off"}),
+    )
+
+    def __init__(self, trainer, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.trainer = trainer
+
+    def clean_username(self):
+        nome = self.cleaned_data["username"]
+        utenti = Utente.objects.filter(is_active=True, ruolo_utente=True)
+        self.atleta = (
+            utenti.filter(username=nome).first() or utenti.filter(username__iexact=nome).first()
+        )
+        if self.atleta is None:
+            raise forms.ValidationError("Non trovo nessun atleta con questo nome utente.")
+        if self.atleta == self.trainer:
+            raise forms.ValidationError("Questo sei tu: le tue schede le crei già da Schede.")
+        if self.trainer.atleti.filter(pk=self.atleta.pk).exists():
+            raise forms.ValidationError(f"Segui già {self.atleta.nome}.")
+        return nome
 
 
 class NuovaAttivitaForm(forms.Form):
