@@ -37,5 +37,17 @@ python manage.py collectstatic --noinput
 gunicorn config.wsgi --bind 127.0.0.1:8000
 ```
 
-Davanti va messo nginx con HTTPS, che deve passare `Host` e `X-Forwarded-Proto`, servire la
-cartella `media/` su `/media/` e accettare file da almeno 10 MB (`client_max_body_size 12m`).
+Davanti va messo un web server con HTTPS che passi `Host` e `X-Forwarded-Proto` e serva i file
+caricati (`MEDIA_ROOT`) su `/media/`. Con Caddy basta:
+
+```
+daje.phvitto.app {
+	handle_path /media/* {
+		root * /var/lib/daje/media
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8005
+	}
+}
+```
