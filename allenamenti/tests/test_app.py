@@ -4,6 +4,8 @@ from io import BytesIO
 from tempfile import TemporaryDirectory
 
 from PIL import Image
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -321,6 +323,18 @@ class PagineTest(Base):
                 self.panca.refresh_from_db()
                 self.assertEqual(bool(self.panca.gif), accettato, formato)
             self.assertContains(self.client.get(self.panca.get_absolute_url()), self.panca.gif.url)
+
+
+class IconaTest(TestCase):
+    def test_nome_e_icona_per_la_schermata_home(self):
+        pagina = self.client.get("/accedi/")
+        self.assertContains(pagina, 'name="apple-mobile-web-app-title" content="Daje"')
+        self.assertContains(pagina, 'rel="apple-touch-icon"')
+        dati = self.client.get("/manifest.webmanifest").json()
+        self.assertEqual((dati["short_name"], dati["display"]), ("Daje", "standalone"))
+        for icona in dati["icons"]:
+            nome = icona["src"].removeprefix(settings.STATIC_URL)
+            self.assertIsNotNone(finders.find(nome), nome)
 
 
 class RuoliTest(Base):

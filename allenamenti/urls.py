@@ -2,12 +2,14 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
 from .views import atleti, attivita, catalogo, live, schede
+from .views.manifest import manifest
 
 urlpatterns = [
     path("", attivita.home, name="oggi"),
     path("accedi/", LoginView.as_view(redirect_authenticated_user=True), name="accedi"),
     path("esci/", LogoutView.as_view(), name="esci"),
     path("registrati/", attivita.registrati, name="registrati"),
+    path("manifest.webmanifest", manifest, name="manifest"),
     # Schede
     path("schede/", schede.elenco, name="schede"),
     path("schede/nuova/", schede.nuova, name="scheda_nuova"),
