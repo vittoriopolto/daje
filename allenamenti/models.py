@@ -435,6 +435,10 @@ class EsercizioSvolto(Valori):
     serie_fatte = models.PositiveSmallIntegerField(default=0)
     inizio = models.DateTimeField(null=True, blank=True)
     fine = models.DateTimeField(null=True, blank=True)
+    ultima_serie_alle = models.DateTimeField(null=True, blank=True)
+
+    # Secondi di un giro del tempo tra le serie. Fisso per ora, poi lo sceglierà la persona.
+    GIRO_PAUSA = 60
 
     class Meta:
         ordering = ["ordine", "pk"]
@@ -468,6 +472,11 @@ class EsercizioSvolto(Valori):
     @property
     def riepilogo(self):
         return riepilogo(self.valori())
+
+    @property
+    def conta_pausa(self):
+        """Il tempo tra una serie e l'altra si conta solo nella parte funzionale."""
+        return self.in_corso and self.sezione == Sezione.FUNZIONALE and bool(self.serie)
 
     @property
     def giro(self):

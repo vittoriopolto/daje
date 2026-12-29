@@ -1,19 +1,24 @@
 {% load daje %}<div class="anello">
   <svg viewBox="0 0 220 220" aria-hidden="true">
   {% if s.esercizio.cardio %}<circle cx="110" cy="110" r="96"></circle>{% if s.in_corso and s.durata_min %}<circle class="fatta avanza" cx="110" cy="110" r="96" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}
-  {% else %}{% for a in s.archi %}<circle{% if a.fatta %} class="fatta"{% endif %} cx="110" cy="110" r="96" pathLength="{{ s.giro }}" stroke-dasharray="94 {{ s.giro }}" stroke-dashoffset="{{ a.scarto }}"></circle>{% endfor %}{% endif %}
+  {% else %}{% for a in s.archi %}<circle{% if a.fatta %} class="fatta"{% endif %} cx="110" cy="110" r="96" pathLength="{{ s.giro }}" stroke-dasharray="94 {{ s.giro }}" stroke-dashoffset="{{ a.scarto }}"></circle>{% endfor %}
+  {% if s.conta_pausa %}<circle class="pausa" cx="110" cy="110" r="78"></circle><circle class="pausa giro" cx="110" cy="110" r="78" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}{% endif %}
   </svg>
   <div class="centro">
   {% if s.esercizio.cardio %}
     {% if s.in_corso %}<span class="grosso num" data-secondi="{{ s.inizio|secondi_da }}" data-durata="{{ s.durata_min|default_if_none:'' }}">0:00</span>{% if s.durata_min %}<span class="medio">di {{ s.durata_min }} min</span>{% endif %}
     {% elif s.durata_min %}<span class="grosso">{{ s.durata_min }} min</span>{% else %}<span class="medio">Durata libera</span>{% endif %}
     {% if s.livello is not None %}<span class="medio">livello {{ s.livello }}</span>{% endif %}
+  {% elif s.in_corso %}
+    {% if s.serie %}<span class="medio">Serie {{ s.prossima_serie }} di {{ s.serie }}</span>{% endif %}
+    {% if s.conta_pausa and s.ultima_serie_alle %}<span class="grosso pausa num" data-secondi="{{ s.ultima_serie_alle|secondi_da }}" data-giro="{{ s.GIRO_PAUSA }}">0:00</span>
+    {% else %}<span class="grosso num" data-secondi="{{ s.inizio|secondi_da }}">0:00</span>{% endif %}
+    <span class="carico">{% if s.peso %}{{ s.peso|numero }} kg{% if s.ripetizioni %} × {{ s.ripetizioni }}{% endif %}{% elif s.ripetizioni %}{{ s.ripetizioni }} ripetizioni{% endif %}</span>
   {% else %}
     {% if s.peso %}<span class="grosso{% if s.peso|numero|length > 3 %} lungo{% endif %}">{{ s.peso|numero }} kg</span>{% if s.ripetizioni %}<span class="medio">{{ s.ripetizioni }} ripetizioni</span>{% endif %}
     {% elif s.ripetizioni %}<span class="grosso">{{ s.ripetizioni }}</span><span class="medio">ripetizioni</span>
     {% else %}<span class="medio">Valori da impostare</span>{% endif %}
-    {% if s.serie %}<span class="tenue">{% if s.in_corso %}Serie {{ s.prossima_serie }} di {{ s.serie }}{% else %}{{ s.serie }} serie{% endif %}</span>{% endif %}
-    {% if s.in_corso %}<span class="tenue num" data-secondi="{{ s.inizio|secondi_da }}">0:00</span>{% endif %}
+    {% if s.serie %}<span class="tenue">{{ s.serie }} serie</span>{% endif %}
   {% endif %}
   </div>
 </div>

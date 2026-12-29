@@ -26,6 +26,7 @@ Test: `python manage.py test` (l'utente del database deve poter creare database)
 - **Schede**: full (riscaldamento, funzionale, cardio) o funzionali. I valori lasciati vuoti seguono il preset.
 - **Inizio**: libero o con una scheda, scelto nella prima schermata; vale per ogni atleta.
 - **Live**: all'avvio i valori vengono copiati nell'allenamento, poi si segnano inizio e fine di ogni esercizio.
+- **Tempo tra le serie**: nella parte funzionale un secondo anello riparte a ogni serie fatta, un giro ogni `GIRO_PAUSA` secondi (`EsercizioSvolto`). Lo schermo resta acceso solo con un esercizio in corso.
 - `kcal`, `fc_media` e `origine` sono già nel modello `Attivita` ma non ancora usati: servono per l'import.
 
 Le regole dell'allenamento sono in `allenamenti/servizi.py`.

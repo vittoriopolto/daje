@@ -155,6 +155,41 @@ class LiveTest(Base):
         self.assertTrue(panca.fatto)
         self.assertLess(panca.inizio, panca.fine)
 
+    def test_tempo_tra_le_serie(self):
+        _, panca, tapis = self.avvia()
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.assertNotContains(self.client.get("/live/"), "data-giro")
+        self.posta("svolto_azione", panca.pk, "serie", numero=1)
+        panca.refresh_from_db()
+        prima = panca.ultima_serie_alle
+        self.assertContains(self.client.get("/live/"), 'data-giro="60"')
+        self.posta("svolto_azione", panca.pk, "serie", numero=1)  # doppio tocco
+        panca.refresh_from_db()
+        self.assertEqual(panca.ultima_serie_alle, prima)
+        self.posta("svolto_azione", panca.pk, "serie", numero=2)
+        panca.refresh_from_db()
+        self.assertGreater(panca.ultima_serie_alle, prima)
+        self.posta("svolto_azione", panca.pk, "serie", numero=4)
+        self.assertNotContains(self.client.get("/live/"), "data-giro")
+        self.posta("svolto_azione", panca.pk, "azzera")
+        panca.refresh_from_db()
+        self.assertIsNone(panca.ultima_serie_alle)
+
+    def test_tempo_tra_le_serie_solo_nel_funzionale(self):
+        _, panca, _ = self.avvia()
+        EsercizioSvolto.objects.filter(pk=panca.pk).update(sezione="riscaldamento")
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.posta("svolto_azione", panca.pk, "serie", numero=1)
+        self.assertNotContains(self.client.get("/live/"), "data-giro")
+
+    def test_schermo_acceso_solo_con_un_esercizio_in_corso(self):
+        _, panca, _ = self.avvia()
+        self.assertNotContains(self.client.get("/live/"), "data-sveglio")
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.assertContains(self.client.get("/live/"), "data-sveglio")
+        self.posta("svolto_azione", panca.pk, "conferma")
+        self.assertNotContains(self.client.get("/live/"), "data-sveglio")
+
     def test_un_solo_esercizio_in_corso(self):
         _, panca, tapis = self.avvia()
         self.posta("svolto_azione", panca.pk, "inizia")

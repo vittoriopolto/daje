@@ -89,8 +89,11 @@ def segna_serie(svolto, numero):
     """`numero` è il totale di serie fatte: un doppio tocco non ne conta due."""
     if not svolto.in_corso:
         return
-    svolto.serie_fatte = max(0, min(numero, svolto.serie or 0))
-    svolto.save(update_fields=["serie_fatte"])
+    numero = max(0, min(numero, svolto.serie or 0))
+    if numero != svolto.serie_fatte:
+        svolto.serie_fatte = numero
+        svolto.ultima_serie_alle = timezone.now() if numero else None
+        svolto.save(update_fields=["serie_fatte", "ultima_serie_alle"])
     if svolto.serie and svolto.serie_fatte == svolto.serie:
         conferma_esercizio(svolto)
 
@@ -110,9 +113,9 @@ def conferma_esercizio(svolto):
 
 def azzera_esercizio(svolto):
     """Torna "da fare", per un avvio o una conferma toccati per sbaglio."""
-    svolto.inizio = svolto.fine = None
+    svolto.inizio = svolto.fine = svolto.ultima_serie_alle = None
     svolto.serie_fatte = 0
-    svolto.save(update_fields=["inizio", "fine", "serie_fatte"])
+    svolto.save(update_fields=["inizio", "fine", "serie_fatte", "ultima_serie_alle"])
 
 
 @transaction.atomic

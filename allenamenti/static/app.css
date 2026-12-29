@@ -161,6 +161,13 @@ input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea{font:inher
 .anello svg{display:block;width:100%;transform:rotate(-90deg)}
 .anello circle{fill:none;stroke:var(--piano2);stroke-width:20}
 .anello circle.fatta{stroke:var(--menta)}
+.anello circle.pausa{stroke-width:8;stroke:#33256f}
+.anello circle.giro{stroke:var(--giallo);transition:none}
+.anello .oltre circle.pausa{stroke:var(--giallo)}
+.anello .oltre circle.giro{stroke:var(--rosa)}
+.centro .grosso[data-secondi]{font-size:clamp(44px,14.6vw,57px)}
+.centro .pausa{color:var(--giallo)}
+.carico{font-size:19px;font-weight:600}
 .anello .centro{position:absolute;inset:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .grosso{font-size:clamp(38px,14vw,54px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
 .grosso.lungo{font-size:clamp(28px,10vw,38px)}

@@ -29,9 +29,16 @@ function aggiornaCronometri() {
       const quota = Math.min(100, (s / (Number(el.dataset.durata) * 60)) * 100);
       arco.setAttribute("stroke-dasharray", `${quota} 100`);
     }
+    if (el.dataset.giro) {
+      // Tempo dall'ultima serie: a ogni giro riparte, dal secondo in poi cambia colore.
+      const giri = Math.max(0, Date.now() - el.avvio) / 1000 / Number(el.dataset.giro);
+      const svg = el.closest(".anello").querySelector("svg");
+      svg.classList.toggle("oltre", giri >= 1);
+      svg.querySelector(".giro").setAttribute("stroke-dasharray", `${(giri % 1) * 100} 100`);
+    }
   }
 }
-setInterval(aggiornaCronometri, 500);
+setInterval(aggiornaCronometri, 250);
 
 // ---- invio dei form senza ricaricare la pagina
 async function inviaParziale(form, bottone) {
@@ -61,6 +68,7 @@ async function inviaParziale(form, bottone) {
     avvisa("Non è stato salvato: controlla la connessione e riprova.");
   } finally {
     form.classList.remove("in-invio");
+    regolaSchermo();
   }
 }
 
@@ -86,6 +94,8 @@ document.addEventListener("submit", (evento) => {
   if (form.dataset.parziale) {
     evento.preventDefault();
     if (!form.classList.contains("in-invio")) inviaParziale(form, submitter);
+    // Subito, dentro il tocco: Safari può rifiutarlo se arriva dopo la risposta del server.
+    if (form.hasAttribute("data-accendi")) accendiSchermo();
   } else if (form.hasAttribute("data-auto")) {
     evento.preventDefault();
     salvaDaSolo(form);
@@ -170,16 +180,29 @@ function mostraMuscoli() {
 }
 document.addEventListener("change", (e) => e.target.name === "tipo" && mostraMuscoli());
 
-// ---- schermo acceso durante l'allenamento
-async function tieniAcceso() {
-  if (!document.querySelector("[data-sveglio]") || document.visibilityState !== "visible") return;
+// ---- schermo acceso solo mentre un esercizio è in corso
+let schermo = null;
+let chiedendo = false;
+async function accendiSchermo() {
+  if (chiedendo || (schermo && !schermo.released) || document.visibilityState !== "visible") return;
+  chiedendo = true;
   try {
-    await navigator.wakeLock?.request("screen");
+    schermo = await navigator.wakeLock?.request("screen");
   } catch {
     // Batteria scarica o browser che non lo permette: pazienza.
   }
+  chiedendo = false;
+  // Nel frattempo l'esercizio può essere finito.
+  if (!document.querySelector("[data-sveglio], form.in-invio")) regolaSchermo();
 }
-document.addEventListener("visibilitychange", tieniAcceso);
+function regolaSchermo() {
+  if (document.querySelector("[data-sveglio]")) return accendiSchermo();
+  schermo?.release();
+  schermo = null;
+}
+document.addEventListener("visibilitychange", regolaSchermo);
+// Se il browser l'aveva rifiutato, si riprova al primo tocco.
+document.addEventListener("click", () => document.querySelector("[data-sveglio]") && accendiSchermo());
 
 // Tornando indietro il browser può mostrare un allenamento vecchio: ricarica.
 addEventListener("pageshow", (e) => {
@@ -190,4 +213,4 @@ preparaCronometri(document);
 // Il campo può essere già pieno: testo scritto prima dello script o ripristinato dal browser.
 document.querySelectorAll(".catalogo").forEach(filtra);
 mostraMuscoli();
-tieniAcceso();
+regolaSchermo();

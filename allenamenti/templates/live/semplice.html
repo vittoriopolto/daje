@@ -1,7 +1,7 @@
 {% extends "live/base.html" %}{% load daje %}
 {% block titolo %}{{ attivita }}{% endblock %}{% block classe %}dal-vivo stretta{% endblock %}
 {% block contenuto %}
-<div class="barra" data-sveglio><a href="{% url 'oggi' %}">← Oggi</a><span>Iniziata alle {{ attivita.inizio|date:"H:i" }}</span></div>
+<div class="barra"><a href="{% url 'oggi' %}">← Oggi</a><span>Iniziata alle {{ attivita.inizio|date:"H:i" }}</span></div>
 <section class="attuale c-{{ attivita.tipo.colore }}" style="flex:1;justify-content:center;gap:28px">
   <h1>{{ attivita }}</h1>
   <div class="anello"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="96" style="stroke:var(--c)"></circle></svg>
