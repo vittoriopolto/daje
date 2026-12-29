@@ -335,6 +335,10 @@ class IconaTest(TestCase):
         for icona in dati["icons"]:
             nome = icona["src"].removeprefix(settings.STATIC_URL)
             self.assertIsNotNone(finders.find(nome), nome)
+        for nome in ("apple-touch-icon.png", "apple-touch-icon-precomposed.png"):
+            r = self.client.get(f"/{nome}")
+            self.assertRedirects(r, "/static/icona-180.png", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/backoffice/login/"), 'rel="apple-touch-icon"')
 
 
 class RuoliTest(Base):

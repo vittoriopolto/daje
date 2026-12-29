@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.http import JsonResponse
+from django.shortcuts import redirect
 from django.templatetags.static import static
 
 
@@ -26,3 +27,9 @@ def manifest(request):
         ],
     }
     return JsonResponse(dati, content_type="application/manifest+json")
+
+
+@login_not_required
+def icona_ios(request):
+    """iOS prova anche questi indirizzi fissi quando una pagina non indica l'icona."""
+    return redirect(static("icona-180.png"))
