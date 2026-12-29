@@ -175,6 +175,8 @@ input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea{font:inher
 .gif{max-height:180px;max-width:100%;margin:0 auto;border-radius:var(--raggio);background:#fff}
 .azioni{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px}
 .riga.fatta .corpo{color:var(--tenue)}
+.riga.in-corso{box-shadow:inset 0 0 0 2px var(--c)}
+.riga.in-corso strong{color:var(--c);padding-right:6px}
 .segno{flex:none;width:18px;height:18px;color:var(--menta)}
 .fine{display:flex;flex-direction:column;align-items:center;gap:6px;border-top:2px solid var(--piano);padding-top:18px}
 .due{display:grid;gap:30px}

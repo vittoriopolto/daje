@@ -99,7 +99,16 @@ document.addEventListener("submit", (evento) => {
   } else if (form.hasAttribute("data-auto")) {
     evento.preventDefault();
     salvaDaSolo(form);
+  } else if (form.classList.contains("in-invio")) {
+    // Con la rete lenta un secondo tocco creerebbe un doppione.
+    evento.preventDefault();
+  } else {
+    form.classList.add("in-invio");
+    setTimeout(() => form.classList.remove("in-invio"), 10000);
   }
+});
+addEventListener("pageshow", () => {
+  for (const form of document.querySelectorAll("form.in-invio")) form.classList.remove("in-invio");
 });
 
 // ---- valori della scheda: si salvano appena cambi un campo

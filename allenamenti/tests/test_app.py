@@ -182,6 +182,17 @@ class LiveTest(Base):
         self.posta("svolto_azione", panca.pk, "serie", numero=1)
         self.assertNotContains(self.client.get("/live/"), "data-giro")
 
+    def test_l_esercizio_in_corso_resta_nell_elenco(self):
+        _, panca, tapis = self.avvia()
+        self.assertContains(self.client.get("/live/"), "esercizio 1 di 2")
+        self.posta("svolto_azione", tapis.pk, "inizia")
+        pagina = self.client.get("/live/")
+        self.assertContains(pagina, "<strong>In corso</strong>", count=1)
+        self.assertContains(pagina, "<h3>Tapis roulant</h3>", count=1)
+        self.assertContains(pagina, "<h3>Panca piana</h3>", count=1)
+        self.posta("svolto_azione", tapis.pk, "conferma")
+        self.assertContains(self.client.get("/live/"), "esercizio 2 di 2")
+
     def test_schermo_acceso_solo_con_un_esercizio_in_corso(self):
         _, panca, _ = self.avvia()
         self.assertNotContains(self.client.get("/live/"), "data-sveglio")
