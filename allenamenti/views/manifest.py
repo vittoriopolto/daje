@@ -20,6 +20,9 @@ def manifest(request):
         "display": "standalone",
         "background_color": "#1d1147",
         "theme_color": "#1d1147",
-        "icons": [*icone, {**icone[1], "purpose": "maskable"}],
+        "icons": [
+            *icone,
+            {**icone[1], "src": static("icona-maschera-512.png"), "purpose": "maskable"},
+        ],
     }
     return JsonResponse(dati, content_type="application/manifest+json")
