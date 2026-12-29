@@ -1,9 +1,31 @@
 {% extends "live/base.html" %}
 {% block titolo %}{{ svolto.esercizio }}{% endblock %}{% block classe %}dal-vivo stretta{% endblock %}
+{% block script %}{% if tempi %}{% load static %}<script src="{% static 'tempi.js' %}" defer></script>
+{% endif %}{% endblock %}
 {% block contenuto %}
 <div class="barra"><a href="{% if attivita.fine %}{{ attivita.get_absolute_url }}{% else %}{% url 'live' %}{% endif %}">← Indietro</a></div>
 <h1>{{ svolto.esercizio }}</h1>
 <form method="post" class="modulo">{% csrf_token %}
+  {% if tempi %}
+  {{ tempi.prima }}{{ tempi.dopo }}{{ tempi.sposta }}{{ tempi.orari }}{{ dati_tempi|json_script:"dati-tempi" }}
+  {% if errore_tempi %}<p class="avviso error" role="alert">{{ errore_tempi }}</p>{% endif %}
+  <div class="tempo num" id="tempo" hidden>
+    <p class="tenue">Registrato: {{ svolto.inizio|date:"H:i" }} – {{ svolto.fine|date:"H:i" }}</p>
+    <div class="zoom" id="tempo-zoom">
+      <div id="tempo-prec"></div><div id="tempo-succ"></div>
+      <div class="suo s-{{ svolto.sezione }}" id="tempo-suo"><strong id="tempo-durata"></strong><span id="tempo-orari"></span>
+        <button type="button" class="presa inizio" id="presa-inizio" role="slider" aria-label="Inizio"></button><button type="button" class="presa fine-presa" id="presa-fine" role="slider" aria-label="Fine"></button></div>
+      <div class="era" id="tempo-era"></div>
+    </div>
+    <div class="vicini"><div id="vicino-prec"></div><div id="vicino-succ"></div></div>
+    <h2>Quanto è durato</h2>
+    <div class="quanto"><button type="button" id="tempo-meno" aria-label="Un minuto in meno">−</button><strong id="tempo-quanto" aria-live="polite"></strong><button type="button" id="tempo-piu" aria-label="Un minuto in più">+</button></div>
+    <p class="tenue">Oppure trascina i bordi della barra. Il tratteggio è il tempo registrato.</p>
+    <fieldset class="dove-va" id="tempo-scelte"><legend id="tempo-domanda"></legend></fieldset>
+    <button type="button" class="testuale" id="tempo-ripristina">Torna al tempo registrato</button>
+  </div>
+  {% if form.fields %}<h2>Valori</h2>{% endif %}
+  {% endif %}
   {% for campo in form %}{% include "pezzi/passi.html" %}{% endfor %}
   <label class="spunta"><input type="checkbox" name="preset" value="1"> Salva anche come mio preset</label>
   <button class="btn pieno grande">Salva</button>

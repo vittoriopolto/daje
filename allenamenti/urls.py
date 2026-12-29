@@ -39,6 +39,7 @@ urlpatterns = [
     path("attivita/nuova/", attivita.nuova, name="attivita_nuova"),
     path("attivita/<int:pk>/", attivita.dettaglio, name="attivita_dettaglio"),
     path("attivita/<int:pk>/modifica/", attivita.modifica, name="attivita_modifica"),
+    path("attivita/<int:pk>/annulla-tempi/", attivita.annulla_tempi, name="attivita_annulla_tempi"),
     path("attivita/<int:pk>/elimina/", attivita.elimina, name="attivita_elimina"),
     # Allenamento in corso
     path("live/", live.live, name="live"),

@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
@@ -182,6 +184,31 @@ class NuovaAttivitaForm(forms.Form):
         nome = self.cleaned_data["altro"]
         esistente = self.fields["tipo"].queryset.filter(nome__iexact=nome).first()
         return esistente or TipoAttivita.objects.create(nome=nome, utente=self.utente)
+
+
+class TempiForm(forms.Form):
+    """Millisecondi aggiunti (o tolti) all'inizio e alla fine: li calcola tempi.js."""
+
+    MASSIMO = 12 * 60 * 60 * 1000
+
+    prima = forms.IntegerField(
+        min_value=-MASSIMO, max_value=MASSIMO, initial=0, widget=forms.HiddenInput
+    )
+    dopo = forms.IntegerField(
+        min_value=-MASSIMO, max_value=MASSIMO, initial=0, widget=forms.HiddenInput
+    )
+    sposta = forms.TypedChoiceField(
+        choices=[("0", ""), ("1", "")], coerce=lambda v: v == "1", initial="0",
+        widget=forms.HiddenInput,
+    )
+    orari = forms.JSONField(widget=forms.HiddenInput)
+
+    def clean(self):
+        dati = super().clean()
+        for campo in ("prima", "dopo"):
+            if campo in dati:
+                dati[campo] = timedelta(milliseconds=dati[campo])
+        return dati
 
 
 class AttivitaForm(forms.ModelForm):

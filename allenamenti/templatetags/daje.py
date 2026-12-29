@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django import template
 from django.utils import timezone
 
@@ -19,7 +21,9 @@ def durata(delta):
 
 @register.filter
 def durata_breve(delta):
-    """1 h 05 oppure 45 min"""
+    """1 h 05, 45 min oppure 40 s"""
+    if timedelta() < delta < timedelta(minutes=1):
+        return f"{round(delta.total_seconds())} s"
     minuti = round(delta.total_seconds() / 60)
     return f"{minuti // 60} h {minuti % 60:02}" if minuti >= 60 else f"{minuti} min"
 

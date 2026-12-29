@@ -1,25 +1,44 @@
-{% extends "base.html" %}{% load daje %}
+{% extends "base.html" %}{% load daje static %}
+{% block script %}{% if tempo %}<script src="{% static 'tempi.js' %}" defer></script>
+{% endif %}{% endblock %}
 {% block titolo %}{{ attivita }}{% endblock %}
 {% block contenuto %}
+{% if tempi_corretti %}<form method="post" action="{% url 'attivita_annulla_tempi' attivita.pk %}" class="avviso con-azione">{% csrf_token %}Tempi aggiornati <button class="testuale">Annulla</button></form>{% endif %}
 <div class="testata">
   <div><h1>{{ attivita }}</h1><p class="tenue">{{ attivita.tipo }}, {{ attivita.inizio|date:"l j F Y"|lower }}{% if atleta %}. <a href="{% url 'atleta' atleta.pk %}">Tutti gli allenamenti di {{ atleta.nome }}</a>{% endif %}</p></div>
   {% if not atleta %}<div class="fila"><a class="btn" href="{% url 'attivita_modifica' attivita.pk %}">Modifica</a>
   <form method="post" action="{% url 'attivita_elimina' attivita.pk %}" data-conferma="Eliminare questa attività? Non si può recuperare.">{% csrf_token %}<button class="testuale">Elimina</button></form></div>{% endif %}
 </div>
-<dl class="cifre num">
-  <div><dt>Durata</dt><dd>{{ attivita.durata|durata }}</dd></div>
-  <div><dt>Inizio</dt><dd>{{ attivita.inizio|date:"H:i:s" }}</dd></div>
-  <div><dt>Fine</dt><dd>{{ attivita.fine|date:"H:i:s" }}</dd></div>
+<dl class="cifre num{% if tempo %} tre{% endif %}">
+  <div><dt>Durata</dt><dd>{% if tempo %}{{ attivita.durata|durata_breve }}{% else %}{{ attivita.durata|durata }}{% endif %}</dd></div>
+  <div><dt>Inizio</dt><dd>{% if tempo %}{{ attivita.inizio|date:"H:i" }}{% else %}{{ attivita.inizio|date:"H:i:s" }}{% endif %}</dd></div>
+  <div><dt>Fine</dt><dd>{% if tempo %}{{ attivita.fine|date:"H:i" }}{% else %}{{ attivita.fine|date:"H:i:s" }}{% endif %}</dd></div>
   {% if attivita.distanza_km is not None %}<div><dt>Distanza</dt><dd>{{ attivita.distanza_km|numero }} km</dd></div>{% endif %}
   {% if attivita.dislivello_pos is not None %}<div><dt>Dislivello +</dt><dd>{{ attivita.dislivello_pos }} m</dd></div>{% endif %}
   {% if attivita.dislivello_neg is not None %}<div><dt>Dislivello −</dt><dd>{{ attivita.dislivello_neg }} m</dd></div>{% endif %}
   {% if attivita.percorso %}<div><dt>Percorso</dt><dd>{{ attivita.percorso }}</dd></div>{% endif %}
 </dl>
 {% if attivita.note %}<p class="riquadro">{{ attivita.note|linebreaksbr }}</p>{% endif %}
-{% if fatti %}<section class="pila"><h2>Esercizi fatti</h2>{% for s in fatti %}
-  <{% if atleta %}div{% else %}a href="{% url 'svolto_valori' s.pk %}"{% endif %} class="riga s-{{ s.sezione }}"><span class="punto" aria-hidden="true"></span>
-  <div class="corpo"><h3>{{ s.esercizio }}</h3><small>{{ s.get_sezione_display }}{% if s.riepilogo %} · {{ s.riepilogo }}{% endif %}{% if s.serie and s.serie_fatte < s.serie %} · fatte {{ s.serie_fatte }} serie su {{ s.serie }}{% endif %}</small></div>
-  <div class="orari num"><strong>{{ s.durata|durata }}</strong><br><small>{{ s.inizio|date:"H:i:s" }} – {{ s.fine|date:"H:i:s" }}</small></div></{% if atleta %}div{% else %}a{% endif %}>
-{% endfor %}</section>{% endif %}
+{% if tempo %}
+<h2>Com'è andato il tempo</h2>
+<div class="fissa num">
+  <div>
+    <div class="striscia" id="barra-tempo" role="group" aria-label="Esercizi dalle {{ attivita.inizio|date:"H:i" }} alle {{ attivita.fine|date:"H:i" }}">{% for s in fatti %}<button type="button" class="s-{{ s.sezione }}" style="{{ s.stile }}" data-riga="svolto-{{ s.pk }}" data-nome="{{ s.esercizio }}" data-tempo="{{ s.inizio|date:"H:i" }} – {{ s.fine|date:"H:i" }}, {{ s.durata|durata_breve }}" aria-label="{{ s.esercizio }}" aria-pressed="false"></button>{% endfor %}</div>
+    <div class="asse" aria-hidden="true"><span style="left:0">{{ attivita.inizio|date:"H:i" }}</span>{% for t in tempo.tacche %}<span style="{{ t.stile }}">{{ t.ora|date:"H:i" }}</span>{% endfor %}<span style="left:100%">{{ attivita.fine|date:"H:i" }}</span></div>
+  </div>
+  <p class="quale" id="quale" aria-live="polite">Tocca la barra per vedere che esercizio è.</p>
+</div>
+<ul class="totali num">{% for valore, nome, quanto in tempo.sezioni %}<li class="s-{{ valore }}"><span class="punto"></span>{{ nome }} <b>{{ quanto|durata_breve }}</b></li>{% endfor %}<li class="s-pause"><span class="punto"></span>Pause <b>{{ tempo.pause|durata_breve }}</b></li></ul>
+<section class="pila"><h2>Esercizi fatti</h2>
+<div class="linea num" id="linea">{% for s in fatti %}
+  <div class="tappa s-{{ s.sezione }}" id="svolto-{{ s.pk }}">
+    <div class="ore">{{ s.inizio|date:"H:i" }}<small>{{ s.fine|date:"H:i" }}</small></div>
+    <div class="filo"><span class="punto" aria-hidden="true"></span></div>
+    <div class="riga"><div class="corpo"><h3>{{ s.esercizio }}</h3><small>{{ s.durata|durata_breve }}{% if s.durata_min %} su {{ s.durata_min }} previsti{% endif %}{% if s.riepilogo_svolto %} · {{ s.riepilogo_svolto }}{% endif %}{% if s.serie and s.serie_fatte < s.serie %} · fatte {{ s.serie_fatte }} serie su {{ s.serie }}{% endif %}</small></div>
+    {% if not atleta %}<a class="btn icona" href="{% url 'svolto_valori' s.pk %}" aria-label="Modifica {{ s.esercizio }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/></svg></a>{% endif %}</div>
+  </div>{% endfor %}
+  <div class="tappa ultima s-pause"><div class="ore">{{ attivita.fine|date:"H:i" }}</div><div class="filo"><span class="punto" aria-hidden="true"></span></div><strong>Fine</strong></div>
+</div></section>
+{% endif %}
 {% if saltati %}<section class="pila"><h2>Non fatti</h2><p class="tenue">{{ saltati|join:", " }}</p></section>{% endif %}
 {% endblock %}

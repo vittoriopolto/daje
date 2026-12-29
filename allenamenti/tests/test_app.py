@@ -1,4 +1,5 @@
-from datetime import timedelta
+import json
+from datetime import datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from allenamenti.tempi import fotografia
 from allenamenti.models import (
     Attivita, Esercizio, EsercizioSvolto, Preset, Scheda, TipoAttivita, Utente, VoceScheda,
 )
@@ -312,6 +314,126 @@ class AttivitaTest(Base):
         self.posta("live_annulla")
         self.posta("attivita_nuova", altro="corsa")
         self.assertEqual(self.anna.attivita.get().tipo, self.corsa)
+
+
+class TempiTest(Base):
+    """Tapis 10:00-10:10, panca 10:12-10:22, croci 10:23-10:31; allenamento fino alle 10:32."""
+
+    def setUp(self):
+        super().setUp()
+        self.base = timezone.make_aware(datetime(2026, 12, 29, 10))
+        self.attivita = Attivita.objects.create(
+            utente=self.anna, tipo=TipoAttivita.objects.get(codice="palestra"),
+            inizio=self.base, fine=self.ora(32),
+        )
+        self.primo, self.medio, self.ultimo = (
+            EsercizioSvolto.objects.create(
+                attivita=self.attivita, esercizio=e, sezione=sezione,
+                inizio=self.ora(da), fine=self.ora(a),
+            )
+            for e, sezione, da, a in (
+                (self.tapis, "riscaldamento", 0, 10),
+                (self.panca, "funzionale", 12, 22),
+                (self.croci, "funzionale", 23, 31),
+            )
+        )
+
+    def ora(self, minuti):
+        return self.base + timedelta(minutes=minuti)
+
+    def correggi(self, svolto, prima=0, dopo=0, sposta=0, orari=None, **valori):
+        orari = orari or fotografia(Attivita.objects.get(pk=self.attivita.pk))
+        return self.posta(
+            "svolto_valori", svolto.pk, prima=prima * 60000, dopo=dopo * 60000,
+            sposta=sposta, orari=json.dumps(orari), **valori,
+        )
+
+    def minuti(self):
+        """Inizio e fine di ogni esercizio, poi dell'allenamento, in minuti dalle 10."""
+        self.attivita.refresh_from_db()
+        righe = [*self.attivita.svolti.order_by("pk"), self.attivita]
+        return [tuple((t - self.base) / timedelta(minutes=1) for t in (r.inizio, r.fine)) for r in righe]
+
+    def test_iniziato_prima_usa_la_pausa(self):
+        self.assertRedirects(self.correggi(self.medio, prima=2), self.attivita.get_absolute_url())
+        self.assertEqual(self.minuti(), [(0, 10), (10, 22), (23, 31), (0, 32)])
+
+    def test_iniziato_prima_accorcia_il_precedente(self):
+        self.correggi(self.medio, prima=5)
+        self.assertEqual(self.minuti(), [(0, 7), (7, 22), (23, 31), (0, 32)])
+
+    def test_finito_dopo_accorcia_il_successivo(self):
+        self.correggi(self.medio, dopo=3)
+        self.assertEqual(self.minuti(), [(0, 10), (12, 25), (25, 31), (0, 32)])
+
+    def test_finito_dopo_sposta_il_resto(self):
+        self.correggi(self.medio, dopo=3, sposta=1)
+        self.assertEqual(self.minuti(), [(0, 10), (12, 25), (26, 34), (0, 35)])
+
+    def test_accorcia(self):
+        self.correggi(self.medio, dopo=-3, sposta=1)
+        self.assertEqual(self.minuti(), [(0, 10), (12, 19), (20, 28), (0, 29)])
+
+    def test_primo_e_ultimo_allungano_l_allenamento(self):
+        self.correggi(self.primo, prima=4)
+        self.correggi(self.ultimo, dopo=5)
+        self.assertEqual(self.minuti(), [(-4, 10), (12, 22), (23, 36), (-4, 36)])
+
+    def test_correzioni_impossibili(self):
+        prima = self.minuti()
+        for dati in ({"prima": 12}, {"dopo": 9}, {"dopo": -10}):
+            r = self.correggi(self.medio, serie=5, **dati)
+            self.assertContains(r, 'role="alert"')
+        self.assertEqual(self.minuti(), prima)
+        self.medio.refresh_from_db()
+        self.assertIsNone(self.medio.serie)
+
+    def test_orari_cambiati_nel_frattempo(self):
+        vecchi = fotografia(self.attivita)
+        self.correggi(self.medio, prima=1)
+        self.assertContains(self.correggi(self.medio, prima=1, orari=vecchi), "cambiati nel frattempo")
+        self.assertEqual(self.minuti()[1], (11, 22))
+
+    def test_chi_si_sovrappone_resta_com_e(self):
+        EsercizioSvolto.objects.filter(pk=self.primo.pk).update(fine=self.ora(20))
+        self.correggi(self.medio, prima=3)
+        self.assertEqual(self.minuti()[:2], [(0, 20), (9, 22)])
+
+    def test_insieme_ai_valori(self):
+        self.correggi(self.medio, prima=1, serie=4, ripetizioni=10, peso="60")
+        self.medio.refresh_from_db()
+        self.assertEqual((self.medio.serie, self.medio.inizio), (4, self.ora(11)))
+
+    def test_annulla(self):
+        prima = self.minuti()
+        self.correggi(self.medio, dopo=3, sposta=1)
+        url = self.attivita.get_absolute_url()
+        self.assertContains(self.client.get(url), "Tempi aggiornati")
+        self.assertNotContains(self.client.get(url), "Tempi aggiornati")
+        self.posta("attivita_annulla_tempi", self.attivita.pk)
+        self.assertEqual(self.minuti(), prima)
+        r = self.client.post(reverse("attivita_annulla_tempi", args=[self.attivita.pk]), follow=True)
+        self.assertContains(r, "Non posso più annullare")
+
+    def test_dettaglio(self):
+        r = self.client.get(self.attivita.get_absolute_url())
+        self.assertContains(r, "left:37.50%;width:31.25%")
+        self.assertContains(r, "Pause <b>4 min</b>")
+        self.assertEqual([f"{timezone.localtime(t['ora']):%H:%M}" for t in r.context["tempo"]["tacche"]], ["10:10", "10:20"])
+
+    def test_il_trainer_vede_ma_non_corregge(self):
+        self.bruno.ruolo_trainer = True
+        self.bruno.save()
+        self.bruno.atleti.add(self.anna)
+        self.client.force_login(self.bruno)
+        r = self.client.get(reverse("atleta_svolta", args=[self.anna.pk, self.attivita.pk]))
+        self.assertContains(r, 'id="barra-tempo"')
+        self.assertNotContains(r, "/valori/")
+
+    def test_solo_i_propri(self):
+        self.client.force_login(self.bruno)
+        for r in (self.correggi(self.medio, prima=1), self.posta("attivita_annulla_tempi", self.attivita.pk)):
+            self.assertEqual(r.status_code, 404)
 
 
 class PagineTest(Base):

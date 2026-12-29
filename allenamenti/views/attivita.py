@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .. import tempi
 from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
 from ..models import Attivita, Scheda, TipoAttivita
 from ..permessi import solo_atleta
@@ -133,16 +134,40 @@ def _conclusa(request, pk):
 
 def contesto_dettaglio(attivita):
     svolti = list(attivita.svolti.select_related("esercizio"))
+    fatti = sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio)
     return {
         "attivita": attivita,
-        "fatti": sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio),
+        "fatti": fatti,
+        "tempo": tempi.linea_del_tempo(attivita, fatti),
         "saltati": [s for s in svolti if not s.fatto],
     }
 
 
 @solo_atleta
 def dettaglio(request, pk):
-    return render(request, "attivita/dettaglio.html", contesto_dettaglio(_conclusa(request, pk)))
+    contesto = contesto_dettaglio(_conclusa(request, pk))
+    correzione = request.session.get("tempi")
+    if correzione and correzione["attivita"] == pk and correzione["mostra"]:
+        contesto["tempi_corretti"] = True
+        request.session["tempi"] = {**correzione, "mostra": False}
+    return render(request, "attivita/dettaglio.html", contesto)
+
+
+@require_POST
+@solo_atleta
+def annulla_tempi(request, pk):
+    attivita = _conclusa(request, pk)
+    correzione = request.session.get("tempi")
+    if (
+        correzione
+        and correzione["attivita"] == pk
+        and tempi.ripristina(attivita, correzione["vecchi"], correzione["nuovi"])
+    ):
+        del request.session["tempi"]
+        messages.success(request, "Sono tornati gli orari di prima.")
+    else:
+        messages.error(request, "Non posso più annullare: gli orari sono cambiati di nuovo.")
+    return redirect(attivita)
 
 
 @solo_atleta

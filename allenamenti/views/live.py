@@ -4,8 +4,8 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .. import servizi
-from ..forms import InizioForm, form_valori, salva_preset
+from .. import servizi, tempi
+from ..forms import InizioForm, TempiForm, form_valori, salva_preset
 from ..models import Esercizio, EsercizioSvolto, Sezione
 from ..permessi import solo_atleta
 from .catalogo import catalogo_per
@@ -137,7 +137,13 @@ def valori(request, pk):
     ritorno = "live" if attivita.fine is None else attivita
     serie_prima = svolto.serie
     form = form_valori(EsercizioSvolto, svolto.esercizio, request.POST or None, instance=svolto)
-    if request.method == "POST" and form.is_valid():
+    # Ad allenamento finito si può correggere anche quanto è durato.
+    form_tempi = None
+    if attivita.fine and svolto.fatto:
+        iniziali = {"orari": tempi.fotografia(attivita)}
+        inviato = request.POST if "orari" in request.POST else None
+        form_tempi = TempiForm(inviato, initial=iniziali)
+    if request.method == "POST" and form.is_valid() and _correggi_tempi(request, svolto, form_tempi):
         svolto = form.save(commit=False)
         serie = svolto.serie or 0
         if svolto.fatto and svolto.serie_fatte == (serie_prima or 0):
@@ -149,7 +155,34 @@ def valori(request, pk):
             salva_preset(request.user, svolto.esercizio, form.cleaned_data)
         return redirect(ritorno)
     contesto = {"svolto": svolto, "form": form, "attivita": attivita}
+    if form_tempi:
+        if form_tempi.errors:
+            contesto["errore_tempi"] = " ".join(form_tempi.non_field_errors()) or "Orari non validi: riprova."
+            form_tempi = TempiForm(initial=iniziali)
+        contesto |= {"tempi": form_tempi, "dati_tempi": tempi.per_la_pagina(attivita, svolto)}
+        if "durata_min" in form.fields:
+            form.fields["durata_min"].label = "Durata prevista (min)"
     return render(request, "live/valori.html", contesto)
+
+
+def _correggi_tempi(request, svolto, form):
+    """False se gli orari chiesti non vanno bene; ricorda quelli vecchi per poter annullare."""
+    if form is None or not form.is_bound:
+        return True
+    if not form.is_valid():
+        return False
+    dati = form.cleaned_data
+    if not dati["prima"] and not dati["dopo"]:
+        return True
+    try:
+        vecchi, nuovi = tempi.correggi(svolto.attivita, svolto.pk, **dati)
+    except tempi.TempiImpossibili as errore:
+        form.add_error(None, str(errore))
+        return False
+    request.session["tempi"] = {
+        "attivita": svolto.attivita_id, "vecchi": vecchi, "nuovi": nuovi, "mostra": True
+    }
+    return True
 
 
 @solo_atleta

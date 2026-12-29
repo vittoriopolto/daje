@@ -474,6 +474,11 @@ class EsercizioSvolto(Valori):
         return riepilogo(self.valori())
 
     @property
+    def riepilogo_svolto(self):
+        """Come il riepilogo, senza la durata prevista: accanto c'è quella vera."""
+        return riepilogo({**self.valori(), "durata_min": None})
+
+    @property
     def conta_pausa(self):
         """Il tempo tra una serie e l'altra si conta solo nella parte funzionale."""
         return self.in_corso and self.sezione == Sezione.FUNZIONALE and bool(self.serie)
