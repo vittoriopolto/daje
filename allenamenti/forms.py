@@ -83,6 +83,9 @@ def form_valori(modello, esercizio, *args, **kwargs):
     """Form con i soli campi che servono a quell'esercizio (pesi o cardio)."""
     classe = forms.modelform_factory(modello, fields=modello.campi_per(esercizio))
     form = classe(*args, **kwargs)
+    if "peso" in form.fields:
+        # Le freccette del browser andrebbero di 0,01 kg alla volta.
+        form.fields["peso"].widget.attrs["step"] = "any"
     if form.initial.get("peso") is not None:
         form.initial["peso"] = formatta_numero(form.initial["peso"]).replace(",", ".")
     return form

@@ -147,13 +147,28 @@ document.addEventListener("change", (evento) => {
 });
 
 // ---- bottoni − e +
+// Il peso va di 1 kg fino a 40 e di 5 kg oltre, senza mai scavalcare i 40.
+function pesoAccanto(valore, verso) {
+  if (verso > 0) return valore < 40 ? Math.min(40, valore + 1) : valore + 5;
+  return valore <= 40 ? valore - 1 : Math.max(40, valore - 5);
+}
 document.addEventListener("click", (evento) => {
   const bottone = evento.target.closest("[data-passo]");
   if (!bottone) return;
   const campo = bottone.parentElement.querySelector("input");
   const minimo = Number(campo.min || 0);
-  const valore = Math.max(minimo, Number(campo.value || 0) + Number(bottone.dataset.passo));
+  const [ora, passo] = [Number(campo.value || 0), Number(bottone.dataset.passo)];
+  const valore = Math.max(minimo, campo.name === "peso" ? pesoAccanto(ora, passo) : ora + passo);
   campo.value = Math.round(valore * 100) / 100;
+});
+// Le frecce della tastiera seguono la stessa regola, anche nella scheda.
+document.addEventListener("keydown", (evento) => {
+  const campo = evento.target;
+  const verso = { ArrowUp: 1, ArrowDown: -1 }[evento.key];
+  if (!verso || !campo.matches("input[name$=peso]")) return;
+  evento.preventDefault();
+  campo.value = Math.round(Math.max(0, pesoAccanto(Number(campo.value || 0), verso)) * 100) / 100;
+  campo.dispatchEvent(new Event("change", { bubbles: true }));
 });
 
 // ---- filtro del catalogo

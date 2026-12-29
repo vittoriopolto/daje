@@ -40,5 +40,5 @@ def numero(valore):
 
 @register.filter
 def passo(campo):
-    """Di quanto cambiano i bottoni − e +."""
-    return {"peso": "2.5", "durata_min": "5"}.get(campo, "1")
+    """Di quanto cambiano i bottoni − e +. Per il peso conta solo il verso: vedi app.js."""
+    return {"durata_min": "5"}.get(campo, "1")
