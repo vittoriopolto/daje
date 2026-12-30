@@ -76,6 +76,13 @@ def aggiungi_esercizio(attivita, esercizio, sezione):
     )
 
 
+def inizio_recupero(svolti):
+    """Da quando si riposa: la fine dell'ultimo esercizio, se nessuno è in corso."""
+    if any(s.in_corso for s in svolti):
+        return None
+    return max((s.fine for s in svolti if s.fatto), default=None)
+
+
 def inizia_esercizio(svolto):
     if svolto.inizio:
         return

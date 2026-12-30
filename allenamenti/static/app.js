@@ -58,6 +58,8 @@ async function inviaParziale(form, bottone) {
     vecchio.replaceWith(nuovo);
     avvisi().replaceChildren(...pagina.getElementById("avvisi").children);
     preparaCronometri(nuovo);
+    // Scelto un esercizio dall'elenco, si torna su a vederlo.
+    if (form.hasAttribute("data-su")) scrollTo({ top: 0 });
     // Chi usa la tastiera ritrova il fuoco sul bottone equivalente.
     if (document.activeElement === document.body) {
       const bottoni = [...nuovo.querySelectorAll("button:not(:disabled)")];

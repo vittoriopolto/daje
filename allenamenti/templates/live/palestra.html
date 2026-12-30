@@ -9,6 +9,7 @@
   <div><p class="dove">{{ s.get_sezione_display }}, esercizio {{ fatti|add:1 }} di {{ totale }}</p><h1>{{ s.esercizio }}</h1>{% if s.esercizio.macchina and s.esercizio.macchina != s.esercizio.nome %}<p class="tenue">{{ s.esercizio.macchina }}</p>{% endif %}</div>
   {% if s.esercizio.gif %}<img class="gif" src="{{ s.esercizio.gif.url }}" alt="Esecuzione di {{ s.esercizio }}">{% endif %}
   {% include "live/anello.html" %}
+  {% if recupero and s.riepilogo %}<p class="carico num">{{ s.riepilogo }}</p>{% endif %}
   {% if not s.in_corso %}
     <form method="post" action="{% url 'svolto_azione' s.pk 'inizia' %}" data-accendi data-parziale="#live">{% csrf_token %}<button class="btn pieno grande">Inizia</button></form>
   {% elif s.serie and not s.esercizio.cardio %}
@@ -25,6 +26,7 @@
 </section>
 {% endwith %}{% elif totale %}
 <section class="attuale"><h1>Hai fatto tutto!</h1><p class="tenue">{{ totale }} eserciz{{ totale|pluralize:"io completato,i completati" }}. Puoi aggiungerne altri oppure chiudere.</p>
+  {% if recupero %}{% include "live/anello.html" with s=None %}{% endif %}
   <a class="btn menta grande" href="{% url 'live_termina' %}">Termina allenamento</a></section>
 {% else %}
 <section class="attuale"><h1>Si comincia!</h1><p class="tenue">Aggiungi il primo esercizio in una delle sezioni.</p></section>
@@ -35,14 +37,14 @@
   <div class="testata"><h2>{{ g.sezione.label }}{% if g.svolti %} <small class="num">{{ g.fatti }}/{{ g.svolti|length }}</small>{% endif %}</h2>
     <a class="btn sec" href="{% url 'live_aggiungi' g.sezione.value %}" aria-label="Aggiungi esercizio in {{ g.sezione.label }}">+ Aggiungi</a></div>
   {% for s in g.svolti %}
-  <div class="riga{% if s.fatto %} fatta{% elif s.in_corso %} in-corso{% endif %}">
+  <div class="riga{% if s.fatto %} fatta{% elif s.in_corso %} in-corso{% elif s == attuale %} prossimo{% endif %}">
     {% if s.fatto %}<svg class="segno" viewBox="0 0 18 18" role="img" aria-label="Fatto"><path d="M2 9.5 7 14.5 16 4" fill="none" stroke="currentColor" stroke-width="3"/></svg>{% else %}<span class="punto" aria-hidden="true"></span>{% endif %}
-    <div class="corpo"><h3>{{ s.esercizio }}</h3><small>{{ s.riepilogo }}{% if s.fatto %}{% if s.riepilogo %} · {% endif %}<span class="num">{{ s.durata|durata }}</span>{% endif %}</small></div>
+    <div class="corpo">{% if s.fatto or occupato or s == attuale %}<h3>{{ s.esercizio }}</h3>{% else %}<form method="post" action="{% url 'svolto_azione' s.pk 'scegli' %}" data-su data-parziale="#live">{% csrf_token %}<h3><button class="scegli" aria-label="Scegli {{ s.esercizio }} come prossimo">{{ s.esercizio }}</button></h3></form>{% endif %}<small>{{ s.riepilogo }}{% if s.fatto %}{% if s.riepilogo %} · {% endif %}<span class="num">{{ s.durata|durata }}</span>{% endif %}</small></div>
     {% if s.fatto %}
       <form method="post" action="{% url 'svolto_azione' s.pk 'azzera' %}" data-parziale="#live" data-conferma="Rifare «{{ s.esercizio }}»? Gli orari segnati si cancellano." data-si="Sì, riapri">{% csrf_token %}<button class="testuale" aria-label="Riapri {{ s.esercizio }}">Riapri</button></form>
     {% elif s.in_corso %}<strong>In corso</strong>
     {% else %}
-      {% if not occupato %}<form method="post" action="{% url 'svolto_azione' s.pk 'inizia' %}" data-accendi data-parziale="#live">{% csrf_token %}<button class="btn sec" aria-label="Inizia {{ s.esercizio }}">Inizia</button></form>{% endif %}
+      {% if s == attuale %}<strong>Prossimo</strong>{% elif not occupato %}<form method="post" action="{% url 'svolto_azione' s.pk 'inizia' %}" data-accendi data-parziale="#live">{% csrf_token %}<button class="btn sec" aria-label="Inizia {{ s.esercizio }}">Inizia</button></form>{% endif %}
       <form method="post" action="{% url 'svolto_azione' s.pk 'rimuovi' %}" data-parziale="#live">{% csrf_token %}<button class="btn icona" aria-label="Togli {{ s.esercizio }}">×</button></form>
     {% endif %}
   </div>

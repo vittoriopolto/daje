@@ -172,7 +172,7 @@ class LiveTest(Base):
         panca.refresh_from_db()
         self.assertGreater(panca.ultima_serie_alle, prima)
         self.posta("svolto_azione", panca.pk, "serie", numero=4)
-        self.assertNotContains(self.client.get("/live/"), "data-giro")
+        self.assertNotContains(self.client.get("/live/"), "Serie 5")
         self.posta("svolto_azione", panca.pk, "azzera")
         panca.refresh_from_db()
         self.assertIsNone(panca.ultima_serie_alle)
@@ -183,6 +183,35 @@ class LiveTest(Base):
         self.posta("svolto_azione", panca.pk, "inizia")
         self.posta("svolto_azione", panca.pk, "serie", numero=1)
         self.assertNotContains(self.client.get("/live/"), "data-giro")
+
+    def test_recupero_dopo_l_ultima_serie(self):
+        _, panca, tapis = self.avvia()
+        aggiungi, valori = reverse("live_aggiungi", args=["cardio"]), reverse("svolto_valori", args=[tapis.pk])
+        self.assertNotContains(self.client.get("/live/"), "Recupero")
+        self.posta("svolto_azione", panca.pk, "inizia")
+        self.posta("svolto_azione", panca.pk, "serie", numero=3)
+        for url in ("/live/", aggiungi, valori):
+            self.assertNotContains(self.client.get(url), "Recupero")
+        self.posta("svolto_azione", panca.pk, "serie", numero=4)
+        panca.refresh_from_db()
+        self.assertEqual(self.client.get("/live/").context["recupero"], panca.fine)
+        for url in ("/live/", aggiungi, valori):
+            self.assertContains(self.client.get(url), "Recupero")
+        self.posta("svolto_azione", tapis.pk, "inizia")
+        self.assertNotContains(self.client.get("/live/"), "Recupero")
+        # Anche quando non resta niente: nell'allenamento libero si aggiunge un esercizio per volta.
+        self.posta("svolto_azione", tapis.pk, "conferma")
+        self.assertContains(self.client.get("/live/"), "Recupero")
+
+    def test_scegliere_il_prossimo(self):
+        _, panca, tapis = self.avvia()
+        self.assertEqual(self.client.get("/live/").context["attuale"], panca)
+        self.posta("svolto_azione", tapis.pk, "scegli")
+        self.assertEqual(self.client.get("/live/").context["attuale"], tapis)
+        tapis.refresh_from_db()
+        self.assertIsNone(tapis.inizio)
+        self.posta("svolto_azione", tapis.pk, "conferma")
+        self.assertEqual(self.client.get("/live/").context["attuale"], panca)
 
     def test_l_esercizio_in_corso_resta_nell_elenco(self):
         _, panca, tapis = self.avvia()

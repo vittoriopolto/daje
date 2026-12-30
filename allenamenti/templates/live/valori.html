@@ -3,7 +3,7 @@
 {% block script %}{% if tempi %}{% load static %}<script src="{% static 'tempi.js' %}" defer></script>
 {% endif %}{% endblock %}
 {% block contenuto %}
-<div class="barra"><a href="{% if attivita.fine %}{{ attivita.get_absolute_url }}{% else %}{% url 'live' %}{% endif %}">← Indietro</a></div>
+<div class="barra"><a href="{% if attivita.fine %}{{ attivita.get_absolute_url }}{% else %}{% url 'live' %}{% endif %}">← Indietro</a>{% include "live/recupero.html" %}</div>
 <h1>{{ svolto.esercizio }}</h1>
 <form method="post" class="modulo">{% csrf_token %}
   {% if tempi %}

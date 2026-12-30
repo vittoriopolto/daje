@@ -62,10 +62,15 @@ def live(request):
         )
     in_ordine = [s for gruppo in sezioni for s in gruppo["svolti"]]
     attuale = next((s for s in in_ordine if s.in_corso), None)
+    # Tra un esercizio e l'altro si può scegliere quale viene dopo, altrimenti è il primo da fare.
+    da_fare = [s for s in in_ordine if not s.fatto]
+    scelto = next((s for s in da_fare if s.pk == request.session.get("prossimo")), None)
     contesto = {
         "attivita": attivita,
         "sezioni": sezioni,
-        "attuale": attuale or next((s for s in in_ordine if not s.fatto), None),
+        "attuale": attuale or scelto or next(iter(da_fare), None),
+        "recupero": servizi.inizio_recupero(svolti),
+        "giro_recupero": EsercizioSvolto.GIRO_PAUSA,
         "occupato": attuale is not None,
         "totale": len(svolti),
         "fatti": sum(s.fatto for s in svolti),
@@ -88,7 +93,11 @@ def aggiungi(request, sezione):
     attivita = _in_corso(request)
     if attivita is None or not attivita.tipo.palestra:
         return redirect("oggi")
-    contesto = {"sezione": Sezione(sezione), **catalogo_per(request.user)}
+    contesto = {
+        "sezione": Sezione(sezione),
+        "recupero": servizi.inizio_recupero(attivita.svolti.all()),
+        **catalogo_per(request.user),
+    }
     return render(request, "live/aggiungi.html", contesto)
 
 
@@ -104,6 +113,8 @@ def azione(request, pk, azione):
         # Già rimosso, per esempio da un doppio tocco.
         return redirect("live")
     match azione:
+        case "scegli":
+            request.session["prossimo"] = svolto.pk
         case "inizia":
             try:
                 servizi.inizia_esercizio(svolto)
@@ -155,6 +166,8 @@ def valori(request, pk):
             salva_preset(request.user, svolto.esercizio, form.cleaned_data)
         return redirect(ritorno)
     contesto = {"svolto": svolto, "form": form, "attivita": attivita}
+    if attivita.fine is None:
+        contesto["recupero"] = servizi.inizio_recupero(attivita.svolti.all())
     if form_tempi:
         if form_tempi.errors:
             contesto["errore_tempi"] = " ".join(form_tempi.non_field_errors()) or "Orari non validi: riprova."

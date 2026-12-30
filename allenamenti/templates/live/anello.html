@@ -1,11 +1,15 @@
 {% load daje %}<div class="anello">
   <svg viewBox="0 0 220 220" aria-hidden="true">
-  {% if s.esercizio.cardio %}<circle cx="110" cy="110" r="96"></circle>{% if s.in_corso and s.durata_min %}<circle class="fatta avanza" cx="110" cy="110" r="96" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}
+  {% if not s %}<circle cx="110" cy="110" r="96"></circle>{% elif s.esercizio.cardio %}<circle cx="110" cy="110" r="96"></circle>{% if s.in_corso and s.durata_min %}<circle class="fatta avanza" cx="110" cy="110" r="96" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}
   {% else %}{% for a in s.archi %}<circle{% if a.fatta %} class="fatta"{% endif %} cx="110" cy="110" r="96" pathLength="{{ s.giro }}" stroke-dasharray="94 {{ s.giro }}" stroke-dashoffset="{{ a.scarto }}"></circle>{% endfor %}
   {% if s.conta_pausa %}<circle class="pausa" cx="110" cy="110" r="78"></circle><circle class="pausa giro" cx="110" cy="110" r="78" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}{% endif %}
+  {% if recupero %}<circle class="pausa" cx="110" cy="110" r="78"></circle><circle class="pausa giro" cx="110" cy="110" r="78" pathLength="100" stroke-dasharray="0 100"></circle>{% endif %}
   </svg>
   <div class="centro">
-  {% if s.esercizio.cardio %}
+  {% if recupero %}
+    <span class="medio">Recupero</span>
+    <span class="grosso pausa num" data-secondi="{{ recupero|secondi_da }}" data-giro="{{ giro_recupero }}">0:00</span>
+  {% elif s.esercizio.cardio %}
     {% if s.in_corso %}<span class="grosso num" data-secondi="{{ s.inizio|secondi_da }}" data-durata="{{ s.durata_min|default_if_none:'' }}">0:00</span>{% if s.durata_min %}<span class="medio">di {{ s.durata_min }} min</span>{% endif %}
     {% elif s.durata_min %}<span class="grosso">{{ s.durata_min }} min</span>{% else %}<span class="medio">Durata libera</span>{% endif %}
     {% if s.livello is not None %}<span class="medio">livello {{ s.livello }}</span>{% endif %}
