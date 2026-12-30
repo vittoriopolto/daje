@@ -34,7 +34,10 @@ Il nome dell'app si cambia con `APP_NAME` nel file `.env`.
 
 ## Produzione
 
-Con `DEBUG=0` servono `SECRET_KEY` e `ALLOWED_HOSTS` nel file `.env`, poi:
+Ogni push su `main` fa girare i test e, se passano, aggiorna il server (`.github/workflows/deploy.yml`).
+Serve il secret `DEPLOY_SSH_KEY`: una chiave che sul server può solo lanciare l'aggiornamento.
+
+Per un'installazione nuova, con `DEBUG=0` servono `SECRET_KEY` e `ALLOWED_HOSTS` nel file `.env`, poi:
 
 ```sh
 python manage.py migrate
