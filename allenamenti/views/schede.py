@@ -134,8 +134,12 @@ def voce_sposta(request, pk):
     voce = _voce(request, pk)
     voci = list(voce.scheda.voci.select_for_update().filter(sezione=voce.sezione))
     qui = voci.index(voce)
-    nuova_posizione = qui + (-1 if request.POST.get("verso") == "su" else 1)
-    if 0 <= nuova_posizione < len(voci):
+    try:
+        # Trascinata: il posto d'arrivo. Da tastiera: un passo su o giù.
+        nuova_posizione = int(request.POST["posizione"])
+    except (KeyError, ValueError):
+        nuova_posizione = qui + {"su": -1, "giu": 1}.get(request.POST.get("verso"), 0)
+    if nuova_posizione != qui and 0 <= nuova_posizione < len(voci):
         voci.insert(nuova_posizione, voci.pop(qui))
         for ordine, v in enumerate(voci):
             v.ordine = ordine

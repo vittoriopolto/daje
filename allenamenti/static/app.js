@@ -148,6 +148,93 @@ document.addEventListener("change", (evento) => {
   if (form) salvaDaSolo(form);
 });
 
+// ---- ordine degli esercizi nella scheda: si trascinano dalla maniglia, col dito o col mouse
+async function salvaOrdine(voce, campo, valore, annulla) {
+  const form = voce.querySelector(".ordina");
+  // Prima finiscono i salvataggi dei valori, altrimenti la pagina nuova mostrerebbe quelli vecchi.
+  await Promise.all([...document.querySelectorAll("#blocchi form[data-auto]")].map((f) => f.coda));
+  const dato = Object.assign(document.createElement("input"), { type: "hidden", name: campo, value: valore });
+  form.append(dato);
+  await inviaParziale(form);
+  // Se la pagina non è stata sostituita, il salvataggio non è riuscito.
+  if (voce.isConnected) {
+    dato.remove();
+    annulla?.();
+    return;
+  }
+  // Il fuoco torna sulla stessa maniglia, per continuare con le frecce.
+  const nome = voce.querySelector(".maniglia").ariaLabel;
+  const maniglie = [...document.querySelectorAll("#blocchi .maniglia")];
+  maniglie.find((m) => m.ariaLabel === nome)?.focus({ preventScroll: true });
+}
+
+let trascina = null;
+document.addEventListener("pointerdown", (evento) => {
+  const maniglia = evento.target.closest(".maniglia");
+  if (!maniglia || trascina || evento.button || document.querySelector("#blocchi .in-invio")) return;
+  evento.preventDefault();
+  document.activeElement?.blur(); // salva il campo che si stava scrivendo
+  const voce = maniglia.closest(".voce");
+  const blocchi = document.getElementById("blocchi");
+  const presa = evento.clientY - maniglia.getBoundingClientRect().top;
+  const righe = () => [...voce.parentElement.querySelectorAll(":scope > .voce")];
+  const inizio = righe();
+  // Le righe si accorciano, così l'elenco sta sullo schermo; la pagina scorre per restare sotto il dito.
+  blocchi.classList.add("ordinando");
+  voce.classList.add("trascinata");
+  scrollBy(0, maniglia.getBoundingClientRect().top + presa - evento.clientY);
+
+  const t = (trascina = { id: evento.pointerId, y: evento.clientY });
+  const posa = () => {
+    voce.style.transform = "";
+    // Si spostano le vicine, mai quella trascinata: togliendola dalla pagina il telefono perderebbe il dito.
+    const meta = (riga) => riga.getBoundingClientRect().top + riga.offsetHeight / 2;
+    for (let i = righe().indexOf(voce); i > 0 && t.y < meta(righe()[i - 1]); i--) voce.after(righe()[i - 1]);
+    for (let i = righe().indexOf(voce); i < inizio.length - 1 && t.y > meta(righe()[i + 1]); i++) voce.before(righe()[i + 1]);
+    voce.style.transform = `translateY(${t.y - presa - maniglia.getBoundingClientRect().top}px)`;
+  };
+  const scorri = () => {
+    if (trascina !== t) return;
+    const passo = t.y < 90 ? -8 : t.y > innerHeight - 130 ? 8 : 0;
+    if (passo) {
+      scrollBy(0, passo);
+      posa();
+    }
+    requestAnimationFrame(scorri);
+  };
+  const rimetti = () => inizio.forEach((riga, i) => i && inizio[i - 1].after(riga));
+  const muovi = (e) => {
+    if (e.pointerId !== t.id) return;
+    t.y = e.clientY;
+    posa();
+  };
+  const fine = (e) => {
+    if (e.pointerId !== undefined && e.pointerId !== t.id) return;
+    if (e.type === "keydown" && e.key !== "Escape") return;
+    controllo.abort();
+    trascina = null;
+    voce.style.transform = "";
+    voce.classList.remove("trascinata");
+    blocchi.classList.remove("ordinando");
+    scrollBy(0, maniglia.getBoundingClientRect().top + presa - t.y);
+    if (e.type !== "pointerup") return rimetti();
+    const posizione = righe().indexOf(voce);
+    if (posizione !== inizio.indexOf(voce)) salvaOrdine(voce, "posizione", posizione, rimetti);
+  };
+  const controllo = new AbortController();
+  const opzioni = { signal: controllo.signal };
+  document.addEventListener("pointermove", muovi, opzioni);
+  for (const tipo of ["pointerup", "pointercancel", "keydown"]) document.addEventListener(tipo, fine, opzioni);
+  posa();
+  requestAnimationFrame(scorri);
+});
+document.addEventListener("keydown", (evento) => {
+  const verso = { ArrowUp: "su", ArrowDown: "giu" }[evento.key];
+  if (!verso || !evento.target.matches?.(".maniglia") || trascina) return;
+  evento.preventDefault();
+  if (!document.querySelector("#blocchi .in-invio")) salvaOrdine(evento.target.closest(".voce"), "verso", verso);
+});
+
 // ---- bottoni − e +
 // Il peso va di 1 kg fino a 40 e di 5 kg oltre, senza mai scavalcare i 40.
 function pesoAccanto(valore, verso) {

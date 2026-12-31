@@ -117,6 +117,19 @@ class SchedeTest(Base):
         self.posta("voce_rimuovi", seconda.pk)
         self.assertEqual(list(scheda.voci.all()), [prima])
 
+    def test_trascina(self):
+        scheda = self.scheda()
+        a, b, c, d = (
+            VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione=s, ordine=n)
+            for n, s in ((0, "funzionale"), (1, "funzionale"), (2, "funzionale"), (0, "cardio"))
+        )
+        funzionali = scheda.voci.filter(sezione="funzionale")
+        for posizione, atteso in ((2, [b, c, a]), (0, [a, b, c]), (9, [a, b, c]), (-1, [a, b, c]), ("x", [a, b, c])):
+            self.posta("voce_sposta", a.pk, posizione=posizione)
+            self.assertEqual(list(funzionali.all()), atteso, posizione)
+        d.refresh_from_db()
+        self.assertEqual(d.ordine, 0)
+
     def test_valori_salvati_o_rifiutati(self):
         scheda = self.scheda()
         voce = VoceScheda.objects.create(scheda=scheda, esercizio=self.panca, sezione="funzionale")
@@ -458,6 +471,13 @@ class TempiTest(Base):
         r = self.client.get(reverse("atleta_svolta", args=[self.anna.pk, self.attivita.pk]))
         self.assertContains(r, 'id="barra-tempo"')
         self.assertNotContains(r, "/valori/")
+
+    def test_riepilogo_in_ordine_di_esecuzione(self):
+        EsercizioSvolto.objects.filter(pk=self.primo.pk).update(ordine=9)
+        self.ultimo.inizio, self.ultimo.fine = self.ora(-9), self.ora(-1)
+        self.ultimo.save()
+        r = self.client.get(self.attivita.get_absolute_url())
+        self.assertEqual(r.context["fatti"], [self.ultimo, self.primo, self.medio])
 
     def test_solo_i_propri(self):
         self.client.force_login(self.bruno)

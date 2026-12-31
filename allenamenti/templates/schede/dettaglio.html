@@ -17,9 +17,9 @@
       <div class="voce">
         <div><h3>{{ v.esercizio }}</h3><small>{% if v.esercizio.cardio %}Cardio{% else %}{{ v.esercizio.muscoli.all|join:", " }}{% endif %}</small></div>
         <div class="fila">
-          <form method="post" action="{% url 'voce_sposta' v.pk %}" data-parziale="#blocchi" class="fila">{% csrf_token %}
-            <button class="btn icona" name="verso" value="su" aria-label="Sposta su {{ v.esercizio }}"{% if forloop.first %} disabled{% endif %}>↑</button>
-            <button class="btn icona" name="verso" value="giu" aria-label="Sposta giù {{ v.esercizio }}"{% if forloop.last %} disabled{% endif %}>↓</button></form>
+          <form method="post" action="{% url 'voce_sposta' v.pk %}" data-parziale="#blocchi" class="ordina">{% csrf_token %}{% if voci|length > 1 %}
+            <button type="button" class="btn icona maniglia" aria-label="Sposta {{ v.esercizio }}: trascina o usa le frecce su e giù"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+            <noscript><button class="btn icona" name="verso" value="su" aria-label="Sposta su {{ v.esercizio }}">↑</button> <button class="btn icona" name="verso" value="giu" aria-label="Sposta giù {{ v.esercizio }}">↓</button></noscript>{% endif %}</form>
           <form method="post" action="{% url 'voce_rimuovi' v.pk %}" data-parziale="#blocchi">{% csrf_token %}<button class="btn icona" aria-label="Togli {{ v.esercizio }}">×</button></form>
         </div>
         <form class="valori" method="post" action="{% url 'voce_valori' v.pk %}" data-auto novalidate>{% csrf_token %}

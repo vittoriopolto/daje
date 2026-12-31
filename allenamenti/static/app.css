@@ -146,6 +146,10 @@ input:not([type=radio],[type=checkbox],[type=hidden]),select,textarea{font:inher
 .voce .valori label{font-size:14px;color:var(--tenue)}
 .voce .valori input{min-height:44px;padding:6px 10px;font-weight:600;background:var(--fondo)}
 .voce .valori input[aria-invalid=true]{border-color:var(--errore)}
+.maniglia{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ordinando .valori{display:none!important}
+.ordinando,.ordinando *{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.voce.trascinata{position:relative;z-index:3;background:var(--piano2);box-shadow:0 8px 24px #0d0626aa,inset 0 0 0 2px var(--c)}
 .stato{font-size:14px;color:var(--menta);align-self:center}
 .stato.errore{color:var(--errore);grid-column:1/-1}
 @media(max-width:480px){.voce .valori .stato{grid-column:1/-1}}
