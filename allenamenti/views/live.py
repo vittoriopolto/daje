@@ -58,7 +58,12 @@ def live(request):
     for sezione in Sezione:
         suoi = [s for s in svolti if s.sezione == sezione]
         sezioni.append(
-            {"sezione": sezione, "svolti": suoi, "fatti": sum(s.fatto for s in suoi)}
+            {
+                "sezione": sezione,
+                "svolti": suoi,
+                "fatti": sum(s.fatto for s in suoi),
+                "ordinabili": sum(s.inizio is None for s in suoi) > 1,
+            }
         )
     in_ordine = [s for gruppo in sezioni for s in gruppo["svolti"]]
     attuale = next((s for s in in_ordine if s.in_corso), None)
@@ -130,6 +135,14 @@ def azione(request, pk, azione):
             servizi.conferma_esercizio(svolto)
         case "azzera":
             servizi.azzera_esercizio(svolto)
+        case "sposta":
+            suoi = list(attivita.svolti.filter(sezione=svolto.sezione))
+            da_fare = [s for s in suoi if s.inizio is None]
+            servizi.sposta(suoi, svolto, request.POST, da_fare)
+            # Portato in cima, passa davanti a quello scelto prima nella stessa sezione.
+            primo = min(da_fare, key=lambda s: s.ordine, default=None)
+            if primo == svolto and request.session.get("prossimo") in [s.pk for s in da_fare]:
+                request.session["prossimo"] = svolto.pk
         case "rimuovi":
             svolto.delete()
         case _:

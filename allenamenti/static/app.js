@@ -148,11 +148,11 @@ document.addEventListener("change", (evento) => {
   if (form) salvaDaSolo(form);
 });
 
-// ---- ordine degli esercizi nella scheda: si trascinano dalla maniglia, col dito o col mouse
+// ---- ordine degli esercizi, nella scheda e durante l'allenamento: si trascinano dalla maniglia, col dito o col mouse
 async function salvaOrdine(voce, campo, valore, annulla) {
   const form = voce.querySelector(".ordina");
   // Prima finiscono i salvataggi dei valori, altrimenti la pagina nuova mostrerebbe quelli vecchi.
-  await Promise.all([...document.querySelectorAll("#blocchi form[data-auto]")].map((f) => f.coda));
+  await Promise.all([...document.querySelectorAll("form[data-auto]")].map((f) => f.coda));
   const dato = Object.assign(document.createElement("input"), { type: "hidden", name: campo, value: valore });
   form.append(dato);
   await inviaParziale(form);
@@ -164,20 +164,23 @@ async function salvaOrdine(voce, campo, valore, annulla) {
   }
   // Il fuoco torna sulla stessa maniglia, per continuare con le frecce.
   const nome = voce.querySelector(".maniglia").ariaLabel;
-  const maniglie = [...document.querySelectorAll("#blocchi .maniglia")];
+  const maniglie = [...document.querySelectorAll(".maniglia")];
   maniglie.find((m) => m.ariaLabel === nome)?.focus({ preventScroll: true });
 }
 
 let trascina = null;
 document.addEventListener("pointerdown", (evento) => {
   const maniglia = evento.target.closest(".maniglia");
-  if (!maniglia || trascina || evento.button || document.querySelector("#blocchi .in-invio")) return;
+  if (!maniglia || trascina || evento.button || document.querySelector(".in-invio")) return;
   evento.preventDefault();
   document.activeElement?.blur(); // salva il campo che si stava scrivendo
-  const voce = maniglia.closest(".voce");
-  const blocchi = document.getElementById("blocchi");
+  const voce = maniglia.closest(".voce, .riga");
+  const blocchi = document.querySelector(maniglia.form.dataset.parziale);
   const presa = evento.clientY - maniglia.getBoundingClientRect().top;
-  const righe = () => [...voce.parentElement.querySelectorAll(":scope > .voce")];
+  // Si scambiano solo le righe con la maniglia: quelle fatte o in corso restano al loro posto.
+  const tutte = () => [...voce.parentElement.querySelectorAll(":scope > .voce, :scope > .riga")];
+  const righe = () => tutte().filter((riga) => riga.querySelector(".maniglia"));
+  const prima = tutte();
   const inizio = righe();
   // Le righe si accorciano, così l'elenco sta sullo schermo; la pagina scorre per restare sotto il dito.
   blocchi.classList.add("ordinando");
@@ -185,12 +188,18 @@ document.addEventListener("pointerdown", (evento) => {
   scrollBy(0, maniglia.getBoundingClientRect().top + presa - evento.clientY);
 
   const t = (trascina = { id: evento.pointerId, y: evento.clientY });
+  const scambia = (sopra, sotto) => {
+    const elenco = tutte();
+    const mezzo = elenco.slice(elenco.indexOf(sopra) + 1, elenco.indexOf(sotto));
+    if (voce === sopra) voce.before(sotto, ...mezzo);
+    else voce.after(...mezzo, sopra);
+  };
   const posa = () => {
     voce.style.transform = "";
     // Si spostano le vicine, mai quella trascinata: togliendola dalla pagina il telefono perderebbe il dito.
     const meta = (riga) => riga.getBoundingClientRect().top + riga.offsetHeight / 2;
-    for (let i = righe().indexOf(voce); i > 0 && t.y < meta(righe()[i - 1]); i--) voce.after(righe()[i - 1]);
-    for (let i = righe().indexOf(voce); i < inizio.length - 1 && t.y > meta(righe()[i + 1]); i++) voce.before(righe()[i + 1]);
+    for (let i = righe().indexOf(voce); i > 0 && t.y < meta(righe()[i - 1]); i--) scambia(righe()[i - 1], voce);
+    for (let i = righe().indexOf(voce); i < inizio.length - 1 && t.y > meta(righe()[i + 1]); i++) scambia(voce, righe()[i + 1]);
     voce.style.transform = `translateY(${t.y - presa - maniglia.getBoundingClientRect().top}px)`;
   };
   const scorri = () => {
@@ -202,7 +211,7 @@ document.addEventListener("pointerdown", (evento) => {
     }
     requestAnimationFrame(scorri);
   };
-  const rimetti = () => inizio.forEach((riga, i) => i && inizio[i - 1].after(riga));
+  const rimetti = () => prima.forEach((riga, i) => i && prima[i - 1].after(riga));
   const muovi = (e) => {
     if (e.pointerId !== t.id) return;
     t.y = e.clientY;
@@ -232,7 +241,7 @@ document.addEventListener("keydown", (evento) => {
   const verso = { ArrowUp: "su", ArrowDown: "giu" }[evento.key];
   if (!verso || !evento.target.matches?.(".maniglia") || trascina) return;
   evento.preventDefault();
-  if (!document.querySelector("#blocchi .in-invio")) salvaOrdine(evento.target.closest(".voce"), "verso", verso);
+  if (!document.querySelector(".in-invio")) salvaOrdine(evento.target.closest(".voce, .riga"), "verso", verso);
 });
 
 // ---- bottoni − e +

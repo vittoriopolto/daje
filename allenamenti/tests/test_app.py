@@ -170,6 +170,30 @@ class LiveTest(Base):
         self.assertTrue(panca.fatto)
         self.assertLess(panca.inizio, panca.fine)
 
+    def test_trascina_quelli_da_fare(self):
+        _, a, _ = self.avvia()
+        b, c, d = (
+            EsercizioSvolto.objects.create(
+                attivita=a.attivita, esercizio=self.panca, sezione=a.sezione, ordine=a.ordine + n
+            )
+            for n in (1, 2, 3)
+        )
+        elenco = a.attivita.svolti.filter(sezione=a.sezione)
+        self.posta("svolto_azione", b.pk, "inizia")
+        self.posta("svolto_azione", b.pk, "sposta", posizione=0)  # in corso: resta dov'è
+        self.assertEqual(list(elenco.all()), [a, b, c, d])
+        self.posta("svolto_azione", a.pk, "sposta", posizione=2)
+        self.assertEqual(list(elenco.all()), [c, b, d, a])
+        self.posta("svolto_azione", a.pk, "sposta", verso="su")
+        self.assertEqual(list(elenco.all()), [c, b, a, d])
+        self.posta("svolto_azione", b.pk, "conferma")
+        self.posta("svolto_azione", d.pk, "scegli")
+        self.posta("svolto_azione", a.pk, "sposta", posizione=0)
+        self.assertEqual(self.client.get("/live/").context["attuale"], a)
+        self.client.force_login(self.bruno)
+        self.posta("svolto_azione", a.pk, "sposta", posizione=2)
+        self.assertEqual(list(elenco.all()), [a, b, c, d])
+
     def test_tempo_tra_le_serie(self):
         _, panca, tapis = self.avvia()
         self.posta("svolto_azione", panca.pk, "inizia")

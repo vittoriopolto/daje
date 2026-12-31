@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from ..forms import SchedaForm, form_valori
 from ..models import Esercizio, Scheda, VoceScheda, formatta_numero, riepilogo
 from ..permessi import solo_trainer
-from ..servizi import preset_di, prossimo_ordine, valori_effettivi
+from ..servizi import preset_di, prossimo_ordine, sposta, valori_effettivi
 from .atleti import con_schede
 from .catalogo import catalogo_per
 
@@ -133,17 +133,7 @@ def voce_valori(request, pk):
 def voce_sposta(request, pk):
     voce = _voce(request, pk)
     voci = list(voce.scheda.voci.select_for_update().filter(sezione=voce.sezione))
-    qui = voci.index(voce)
-    try:
-        # Trascinata: il posto d'arrivo. Da tastiera: un passo su o giù.
-        nuova_posizione = int(request.POST["posizione"])
-    except (KeyError, ValueError):
-        nuova_posizione = qui + {"su": -1, "giu": 1}.get(request.POST.get("verso"), 0)
-    if nuova_posizione != qui and 0 <= nuova_posizione < len(voci):
-        voci.insert(nuova_posizione, voci.pop(qui))
-        for ordine, v in enumerate(voci):
-            v.ordine = ordine
-        VoceScheda.objects.bulk_update(voci, ["ordine"])
+    sposta(voci, voce, request.POST)
     return redirect(voce.scheda)
 
 

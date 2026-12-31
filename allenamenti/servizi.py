@@ -134,3 +134,30 @@ def termina_attivita(attivita):
         in_corso.save(update_fields=["fine"])
     attivita.fine = timezone.now()
     attivita.save(update_fields=["fine"])
+
+
+def sposta(voci, voce, dati, mobili=None):
+    """Cambia posto a una voce della sua sezione. `voci` sono tutte, già in ordine.
+
+    Si scambiano di posto solo le `mobili`; le altre restano dove sono.
+    """
+    mobili = list(voci if mobili is None else mobili)
+    if voce not in mobili:
+        return False
+    qui = mobili.index(voce)
+    try:
+        # Trascinata: il posto d'arrivo. Da tastiera: un passo su o giù.
+        posto = int(dati["posizione"])
+    except (KeyError, ValueError):
+        posto = qui + {"su": -1, "giu": 1}.get(dati.get("verso"), 0)
+    if posto == qui or not 0 <= posto < len(mobili):
+        return False
+    posti = [voci.index(v) for v in mobili]
+    mobili.insert(posto, mobili.pop(qui))
+    voci = list(voci)
+    for n, v in zip(posti, mobili):
+        voci[n] = v
+    for ordine, v in enumerate(voci):
+        v.ordine = ordine
+    type(voce).objects.bulk_update(voci, ["ordine"])
+    return True
