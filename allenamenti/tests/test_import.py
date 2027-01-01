@@ -167,8 +167,8 @@ class TracciaTest(Base):
         r = self.client.get(reverse("atleta_svolta", args=[self.bruno.pk, uscita.pk]))
         visibile = self.dati(r)
         primo, ultimo = visibile["linea"][0][0], visibile["linea"][-1][-1]
-        self.assertAlmostEqual(tracce.distanza([45.0, 7.0], primo), 300, delta=2)
-        self.assertAlmostEqual(tracce.distanza([45.02, 7.0], ultimo), 300, delta=2)
+        self.assertAlmostEqual(tracce.distanza([45.0, 7.0], primo), 310, delta=11)
+        self.assertAlmostEqual(tracce.distanza([45.02, 7.0], ultimo), 310, delta=11)
         self.assertEqual((visibile["punti"][0][0], visibile["punti"][-1][0]), (400, 1900))
         self.assertNotContains(r, "[45.0, 7.0, 0]")
 
@@ -185,7 +185,21 @@ class TracciaTest(Base):
         tratti = [[[45.0, 7.0, 0], [45.002, 7.0, 222]], [[45.002, 7.0, 222], [45.02, 7.0, 2224]]]
         linea, _ = tracce.senza_estremi(tratti, [])
         self.assertEqual(len(linea), 1)
-        self.assertAlmostEqual(tracce.distanza([45.0, 7.0], linea[0][0]), 300, delta=2)
+        self.assertAlmostEqual(tracce.distanza([45.0, 7.0], linea[0][0]), 310, delta=11)
+
+    def test_nascosti_anche_i_passaggi_a_meta(self):
+        # Andata, ritorno a casa a metà strada e di nuovo fuori, con arrivo lontano.
+        linea = [[[45.0, 7.0, 0], [45.01, 7.0, 1112], [45.0, 7.0, 2224], [45.0, 7.03, 4583]]]
+        punti = [[m, 1, 1, 1, 1] for m in range(0, 4583, 50)]
+        visibile, grafico = tracce.senza_estremi(linea, punti)
+        self.assertEqual(len(visibile), 2)
+        for estremo in ([45.0, 7.0], [45.0, 7.03]):
+            for tratto in visibile:
+                for p in tracce._infittisci(tratto):
+                    self.assertGreater(tracce.distanza(estremo, p), 299)
+        vuoti = [p[0] for p in grafico if p[1] is None]
+        self.assertEqual(vuoti, [visibile[1][0][2]])
+        self.assertFalse([p for p in grafico if 1930 < p[0] < 2520 and p[1]])
 
     def test_semplifica(self):
         dritta = [[45 + n * PASSO, 7.0, n] for n in range(50)]

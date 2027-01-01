@@ -27,7 +27,7 @@
 {% if attivita.note %}<p class="riquadro">{{ attivita.note|linebreaksbr }}</p>{% endif %}
 {% if traccia %}{{ traccia|json_script:"dati-traccia" }}
 <section class="pila"><h2>Percorso</h2><div id="mappa" role="img" aria-label="Mappa del percorso"></div>
-{% if atleta %}<p class="tenue">I primi e gli ultimi 300 metri sono nascosti.</p>{% endif %}</section>
+{% if atleta %}<p class="tenue">I tratti entro 300 metri dalla partenza e dall'arrivo sono nascosti.</p>{% endif %}</section>
 <div class="pila grafici" id="grafici"></div>
 {% endif %}{% if tempo %}
 <h2>Com'è andato il tempo</h2>

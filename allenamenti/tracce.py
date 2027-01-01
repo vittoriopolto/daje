@@ -1,6 +1,5 @@
 """Le tracce GPS: dal file GPX ai pochi punti che servono per la mappa e i grafici."""
 
-from bisect import bisect_right
 from datetime import datetime
 from math import cos, hypot, radians
 from xml.etree import ElementTree
@@ -131,40 +130,46 @@ def prepara(tratti, distanza_km=None, di_corsa=False):
     return linea, punti
 
 
-def _taglia(linea, quanto=NASCOSTI):
-    """Toglie i primi `quanto` metri della linea, spezzando il lato in cui cadono."""
-    linea = [list(t) for t in linea]
-    while linea:
-        tratto = linea[0]
-        while len(tratto) > 1:
-            a, b = tratto[:2]
-            lato = distanza(a, b)
-            if lato > quanto:
-                t = quanto / lato
-                tratto[0] = [
-                    round(a[0] + (b[0] - a[0]) * t, 5),
-                    round(a[1] + (b[1] - a[1]) * t, 5),
-                    round(a[2] + (b[2] - a[2]) * t),
-                ]
-                return linea
-            quanto -= lato
-            tratto.pop(0)
-        linea.pop(0)
-    return []
-
-
-def _rovescia(linea):
-    return [t[::-1] for t in linea[::-1]]
+def _infittisci(tratto, passo=20):
+    """Aggiunge punti sui lati lunghi, per poterli spezzare vicino al bordo della zona nascosta."""
+    fitto = tratto[:1]
+    for a, b in zip(tratto, tratto[1:]):
+        parti = int(distanza(a, b) // passo) + 1
+        for n in range(1, parti + 1):
+            t = n / parti
+            fitto.append([x + (y - x) * t for x, y in zip(a, b)])
+    return fitto
 
 
 def senza_estremi(linea, punti):
-    """Senza i primi e gli ultimi 300 metri, sulla mappa e nei grafici."""
-    linea = _rovescia(_taglia(_rovescia(_taglia(linea))))
+    """Toglie tutto quello che passa entro 300 metri dalla partenza o dall'arrivo.
+
+    Comprende i primi e gli ultimi 300 metri, e anche i passaggi a metà percorso.
+    """
     if not linea:
         return [], []
-    metri = [p[0] for p in punti]
-    inizio = bisect_right(metri, linea[0][0][2])
-    return linea, [p for p in punti[inizio:] if p[0] < linea[-1][-1][2]]
+    estremi = linea[0][0], linea[-1][-1]
+    visibile = []
+    for tratto in linea:
+        pezzo = []
+        for p in [*_infittisci(tratto), None]:
+            if p and all(distanza(e, p) > NASCOSTI for e in estremi):
+                pezzo.append(p)
+                continue
+            if len(pezzo) > 1:
+                visibile.append(
+                    [[round(x, 5), round(y, 5), round(m)] for x, y, m in semplifica(pezzo, 1)]
+                )
+            pezzo = []
+    grafico, finora = [], None
+    for tratto in visibile:
+        dentro = [p for p in punti if tratto[0][2] <= p[0] <= tratto[-1][2]]
+        if grafico and tratto[0][2] > finora:
+            # Un punto vuoto interrompe la linea del grafico.
+            grafico.append([tratto[0][2], None, None, None, None])
+        grafico += dentro
+        finora = tratto[-1][2]
+    return visibile, grafico
 
 
 def per_la_pagina(attivita, chi_guarda):

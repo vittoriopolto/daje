@@ -105,13 +105,20 @@ function disegna(g) {
     pezzi.push(svg("text", { x: g.x(k * 1000), y: alto - 4, "text-anchor": "middle" }, numero(k, passoX < 1 ? 1 : 0)));
   }
   pezzi.push(svg("text", { x: largo - DX, y: alto - 4, "text-anchor": "end" }, "km"));
-  const presenti = punti.filter((p) => p[g.colonna] !== null);
-  const forma = presenti.map((p) => `${g.x(p[0]).toFixed(1)},${g.y(p[g.colonna]).toFixed(1)}`).join("L");
-  if (g.alto) {
-    const base = alto - GIU;
-    pezzi.push(svg("path", { class: "sotto", d: `M${g.x(presenti[0][0])},${base}L${forma}L${g.x(presenti.at(-1)[0])},${base}Z` }));
+  // Un punto senza nessun dato segna un tratto nascosto: lì la linea si interrompe.
+  const continui = [[]];
+  for (const p of punti) {
+    if (p[g.colonna] !== null) continui.at(-1).push(p);
+    else if (p.slice(1).every((v) => v === null)) continui.push([]);
   }
-  pezzi.push(svg("path", { class: "linea-g", d: `M${forma}` }));
+  for (const pezzo of continui.filter((t) => t.length)) {
+    const forma = pezzo.map((p) => `${g.x(p[0]).toFixed(1)},${g.y(p[g.colonna]).toFixed(1)}`).join("L");
+    if (g.alto) {
+      const base = alto - GIU;
+      pezzi.push(svg("path", { class: "sotto", d: `M${g.x(pezzo[0][0])},${base}L${forma}L${g.x(pezzo.at(-1)[0])},${base}Z` }));
+    }
+    pezzi.push(svg("path", { class: "linea-g", d: `M${forma}` }));
+  }
   g.mirino = svg("line", { class: "mirino", y1: SU, y2: alto - GIU });
   g.punto = svg("circle", { r: 5 });
   g.disegno.replaceChildren(...pezzi, g.mirino, g.punto);
