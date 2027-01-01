@@ -1,15 +1,30 @@
-{% extends "base.html" %}{% load daje %}
+{% extends "base.html" %}{% load daje static %}
+{% block script %}<script type="module" src="{% static 'attivita.js' %}"></script>
+{% endblock %}
 {% block titolo %}{% if atleta %}Allenamenti di {{ atleta.nome }}{% else %}Attività{% endif %}{% endblock %}
 {% block contenuto %}
 {% if atleta %}<div class="testata"><div><h1>{{ atleta.nome }}</h1><p class="tenue">Gli allenamenti e le attività che ha fatto. <a href="{% url 'atleti' %}">Tutti gli atleti</a></p></div>
 <div class="fila"><a class="btn pieno" href="{% url 'scheda_nuova' %}?per={{ atleta.pk }}">Nuova scheda</a>
   <form method="post" action="{% url 'atleta_togli' atleta.pk %}" data-conferma="Non seguire più {{ atleta.nome }}? Le schede già create restano nel suo account, ma non potrai più modificarle né vedere i suoi allenamenti." data-si="Sì, togli">{% csrf_token %}<button class="testuale">Togli dagli atleti</button></form></div></div>
 {% else %}<div class="testata"><div><h1>Attività</h1>{% if trainer %}<p class="tenue">Il tuo trainer vede quello che fai: {% for t in trainer %}{{ t.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}</div><a class="btn pieno" href="{% url 'attivita_nuova' %}">Nuova attività</a></div>{% endif %}
-{% for a in pagina %}
-  {% ifchanged a.inizio|date:"Y-m" %}<h2>{{ a.inizio|date:"F Y"|capfirst }}</h2>{% endifchanged %}
-  {% include "pezzi/attivita_riga.html" %}
-{% empty %}<p class="vuoto">{% if atleta %}{{ atleta.nome }} non ha ancora concluso allenamenti.{% else %}Qui trovi tutto quello che hai fatto. Inizia il primo allenamento dalla pagina <a href="{% url 'oggi' %}">Oggi</a>.{% endif %}</p>{% endfor %}
-{% if pagina.has_other_pages %}<nav class="fila" aria-label="Pagine">
-  {% if pagina.has_previous %}<a class="btn" href="?pagina={{ pagina.previous_page_number }}">Più recenti</a>{% endif %}
-  {% if pagina.has_next %}<a class="btn" href="?pagina={{ pagina.next_page_number }}">Precedenti</a>{% endif %}</nav>{% endif %}
+{% if elenco %}
+<form class="filtra" id="filtra" aria-label="Filtra le attività">
+  {% if tipi|length > 1 %}<fieldset class="campo scelte"><legend class="nascosto">Tipologia</legend><div>
+    <label><input type="radio" name="tipo" value="" checked>Tutte</label>
+    {% for t in tipi %}<label><input type="radio" name="tipo" value="{{ t.pk }}">{{ t }}</label>{% endfor %}</div></fieldset>{% endif %}
+  <div class="periodo">
+    <label class="nascosto" for="anno">Anno</label>
+    <select id="anno" name="anno"><option value="">Tutti gli anni</option>{% for a in anni %}<option>{{ a|stringformat:"d" }}</option>{% endfor %}</select>
+    <label class="nascosto" for="mese">Mese</label>
+    <select id="mese" name="mese"><option value="">Tutti i mesi</option>{% for n, nome in mesi %}<option value="{{ n }}">{{ nome|capfirst }}</option>{% endfor %}</select>
+  </div>
+  <p class="num" id="totali" role="status"></p>
+</form>
+{% regroup elenco by inizio|date:"Y-n" as gruppi %}
+{% for g in gruppi %}<section class="pila mese" data-mese="{{ g.grouper }}"><h2>{{ g.list.0.inizio|date:"F Y"|capfirst }}</h2>
+  {% for a in g.list %}{% include "pezzi/attivita_riga.html" %}
+  {% endfor %}</section>
+{% endfor %}
+<p class="vuoto" id="nessuna" hidden>Nessuna attività con questi filtri.</p>
+{% else %}<p class="vuoto">{% if atleta %}{{ atleta.nome }} non ha ancora concluso allenamenti.{% else %}Qui trovi tutto quello che hai fatto. Inizia il primo allenamento dalla pagina <a href="{% url 'oggi' %}">Oggi</a>.{% endif %}</p>{% endif %}
 {% endblock %}

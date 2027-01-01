@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
@@ -391,9 +393,19 @@ class Attivita(models.Model):
     dislivello_neg = models.PositiveIntegerField("dislivello − (m)", null=True, blank=True)
     note = models.TextField(blank=True)
 
-    # Predisposti: come riempirli si decide più avanti (Strava, cardiofrequenzimetro).
+    # Li riempie l'import (vedi garmin.py).
     kcal = models.PositiveIntegerField(null=True, blank=True)
     fc_media = models.PositiveSmallIntegerField("FC media", null=True, blank=True)
+    fc_max = models.PositiveSmallIntegerField("FC massima", null=True, blank=True)
+    durata_s = models.PositiveIntegerField(
+        "durata (s)", null=True, blank=True, help_text="Senza le pause. Vuota = dall'inizio alla fine."
+    )
+    in_movimento_s = models.PositiveIntegerField("in movimento (s)", null=True, blank=True)
+    id_garmin = models.CharField(max_length=30, blank=True)
+    chiave_import = models.DateTimeField(
+        null=True, blank=True, editable=False,
+        help_text="L'inizio scritto nel file importato: resta fisso anche se si corregge l'orario.",
+    )
 
     objects = AttivitaQuerySet.as_manager()
 
@@ -408,6 +420,7 @@ class Attivita(models.Model):
             models.CheckConstraint(
                 condition=Q(fine=None) | Q(fine__gte=F("inizio")), name="attivita_fine_dopo_inizio"
             ),
+            models.UniqueConstraint(fields=["utente", "chiave_import"], name="import_senza_doppioni"),
         ]
 
     def __str__(self):
@@ -422,7 +435,26 @@ class Attivita(models.Model):
 
     @property
     def durata(self):
+        if self.durata_s is not None:
+            return timedelta(seconds=self.durata_s)
         return (self.fine or timezone.now()) - self.inizio
+
+    @property
+    def in_movimento(self):
+        return None if self.in_movimento_s is None else timedelta(seconds=self.in_movimento_s)
+
+
+class Traccia(models.Model):
+    """Il percorso semplificato di un'attività. Agli altri si mostra solo con `tracce.per_la_pagina`."""
+
+    attivita = models.OneToOneField(Attivita, on_delete=models.CASCADE, related_name="traccia")
+    # Un elenco di punti [lat, lon, metri] per ogni tratto: tra un tratto e l'altro c'è una pausa.
+    linea = models.JSONField(default=list)
+    # Punti [metri, quota, battito, cadenza, temperatura]; None dove il dato manca.
+    punti = models.JSONField(default=list)
+
+    class Meta:
+        verbose_name_plural = "tracce"
 
 
 class EsercizioSvolto(Valori):

@@ -532,7 +532,7 @@ class PagineTest(Base):
             )
         for giorno in (4, None, 1):
             self.scheda(giorno=giorno)
-        pagina = self.client.get("/attivita/").context["pagina"]
+        pagina = self.client.get("/attivita/").context["elenco"]
         self.assertEqual([a.nome for a in pagina], ["a1", "a2", "a3"])
         schede = self.client.get("/schede/").context["schede"]
         self.assertEqual([s.giorno for s in schede], [1, 4, None])

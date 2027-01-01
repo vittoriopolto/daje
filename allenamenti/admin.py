@@ -1,8 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.urls import path
 from django.utils.html import format_html
 
 from .models import Esercizio, Muscolo, TipoAttivita, Utente
+from .views import importa
 
 
 @admin.register(Utente)
@@ -20,6 +22,15 @@ class UtenteAdmin(UserAdmin):
         *UserAdmin.add_fieldsets,
         ("Ruoli", {"fields": ["first_name", "is_staff", "ruolo_atleta", "ruolo_trainer"]}),
     ]
+
+    def get_urls(self):
+        protetta = self.admin_site.admin_view
+        return [
+            path("importa-garmin/", protetta(importa.pagina), name="importa_garmin"),
+            path("importa-garmin/carica/", protetta(importa.carica), name="importa_garmin_carica"),
+            path("importa-garmin/avanza/", protetta(importa.avanza), name="importa_garmin_avanza"),
+            *super().get_urls(),
+        ]
 
 
 @admin.register(Muscolo)

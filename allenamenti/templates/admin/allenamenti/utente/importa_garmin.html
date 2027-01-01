@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}{% load static %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'importa.js' %}" defer></script>{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Pagina iniziale</a> &rsaquo; {{ title }}</div>{% endblock %}
+{% block content %}
+<form id="importa" data-carica="{% url 'admin:importa_garmin_carica' %}" data-avanza="{% url 'admin:importa_garmin_avanza' %}">{% csrf_token %}
+  <p>Serve lo ZIP con <code>attivita.csv</code> e i GPX. Puoi ripetere l'import quando vuoi: aggiunge solo quello che manca e non cambia i dati inseriti a mano. Lo ZIP si cancella dal server appena finito.</p>
+  <fieldset class="module aligned">
+    <div class="form-row"><label for="persona">Per chi</label>
+      <select id="persona" name="persona">{% for p in persone %}<option value="{{ p.pk }}"{% if p == user %} selected{% endif %}>{{ p.nome }} ({{ p.username }})</option>{% endfor %}</select></div>
+    <div class="form-row"><label for="zip">File ZIP</label><input type="file" id="zip" accept=".zip,application/zip" required></div>
+  </fieldset>
+  <div class="submit-row"><input type="submit" class="default" value="Importa"></div>
+</form>
+<div id="stato" role="status" style="margin-top:20px"></div>
+<progress id="avanzamento" max="1" value="0" style="width:100%" hidden></progress>
+<div id="esito"></div>
+{% endblock %}
