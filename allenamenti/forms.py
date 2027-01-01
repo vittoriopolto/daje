@@ -257,4 +257,9 @@ class AttivitaForm(forms.ModelForm):
             self.add_error(
                 None, "Con questi orari alcuni esercizi resterebbero fuori dall'allenamento."
             )
+        if self.instance.durata_s is not None:
+            # La durata è senza pause: si allunga o si accorcia quanto gli orari.
+            era = self.instance.fine - self.instance.inizio
+            cambio = (dati["fine"] - dati["inizio"] - era).total_seconds()
+            self.instance.durata_s = max(0, round(self.instance.durata_s + cambio))
         return dati

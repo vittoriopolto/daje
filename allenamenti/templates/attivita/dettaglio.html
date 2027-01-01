@@ -1,5 +1,8 @@
 {% extends "base.html" %}{% load daje static %}
 {% block script %}{% if tempo %}<script src="{% static 'tempi.js' %}" defer></script>
+{% endif %}{% if traccia %}<link rel="stylesheet" href="{% static 'leaflet/leaflet.css' %}">
+<script src="{% static 'leaflet/leaflet.js' %}" defer></script>
+<script type="module" src="{% static 'traccia.js' %}"></script>
 {% endif %}{% endblock %}
 {% block titolo %}{{ attivita }}{% endblock %}
 {% block contenuto %}
@@ -13,13 +16,20 @@
   <div><dt>Durata</dt><dd>{% if tempo %}{{ attivita.durata|durata_breve }}{% else %}{{ attivita.durata|durata }}{% endif %}</dd></div>
   <div><dt>Inizio</dt><dd>{% if tempo %}{{ attivita.inizio|date:"H:i" }}{% else %}{{ attivita.inizio|date:"H:i:s" }}{% endif %}</dd></div>
   <div><dt>Fine</dt><dd>{% if tempo %}{{ attivita.fine|date:"H:i" }}{% else %}{{ attivita.fine|date:"H:i:s" }}{% endif %}</dd></div>
+  {% if attivita.in_movimento is not None %}<div><dt>In movimento</dt><dd>{{ attivita.in_movimento|durata }}</dd></div>{% endif %}
   {% if attivita.distanza_km is not None %}<div><dt>Distanza</dt><dd>{{ attivita.distanza_km|numero }} km</dd></div>{% endif %}
   {% if attivita.dislivello_pos is not None %}<div><dt>Dislivello +</dt><dd>{{ attivita.dislivello_pos }} m</dd></div>{% endif %}
   {% if attivita.dislivello_neg is not None %}<div><dt>Dislivello −</dt><dd>{{ attivita.dislivello_neg }} m</dd></div>{% endif %}
+  {% if attivita.fc_media is not None %}<div><dt>Battito medio</dt><dd>{{ attivita.fc_media }}{% if attivita.fc_max is not None %} <small>max {{ attivita.fc_max }}</small>{% endif %}</dd></div>{% endif %}
+  {% if attivita.kcal is not None %}<div><dt>Calorie</dt><dd>{{ attivita.kcal }}</dd></div>{% endif %}
   {% if attivita.percorso %}<div><dt>Percorso</dt><dd>{{ attivita.percorso }}</dd></div>{% endif %}
 </dl>
 {% if attivita.note %}<p class="riquadro">{{ attivita.note|linebreaksbr }}</p>{% endif %}
-{% if tempo %}
+{% if traccia %}{{ traccia|json_script:"dati-traccia" }}
+<section class="pila"><h2>Percorso</h2><div id="mappa" role="img" aria-label="Mappa del percorso"></div>
+{% if atleta %}<p class="tenue">I tratti entro 300 metri dalla partenza e dall'arrivo sono nascosti.</p>{% endif %}</section>
+<div class="pila grafici" id="grafici"></div>
+{% endif %}{% if tempo %}
 <h2>Com'è andato il tempo</h2>
 <div class="fissa num">
   <div>

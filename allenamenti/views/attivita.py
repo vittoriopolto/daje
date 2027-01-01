@@ -4,14 +4,14 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_not_required
-from django.core.paginator import Paginator
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dates import MONTHS
 from django.views.decorators.http import require_POST
 
-from .. import tempi
+from .. import tempi, tracce
 from ..forms import AttivitaForm, NuovaAttivitaForm, RegistrazioneForm
 from ..models import Attivita, Scheda, TipoAttivita
 from ..permessi import solo_atleta
@@ -115,14 +115,22 @@ def concluse_con_conteggio(attivita):
     )
 
 
-def pagina_storico(request, atleta):
-    return Paginator(concluse_con_conteggio(atleta.attivita), 30).get_page(request.GET.get("pagina"))
+def contesto_storico(atleta):
+    """Tutto lo storico in una pagina: a filtrarlo pensa il browser (attivita.js)."""
+    elenco = list(concluse_con_conteggio(atleta.attivita))
+    date = [timezone.localdate(a.inizio) for a in elenco]
+    return {
+        "elenco": elenco,
+        "tipi": sorted({a.tipo for a in elenco}, key=lambda t: (t.ordine, t.nome)),
+        "anni": sorted({d.year for d in date}, reverse=True),
+        "mesi": [(n, MONTHS[n]) for n in sorted({d.month for d in date})],
+    }
 
 
 @solo_atleta
 def storico(request):
     trainer = request.user.trainer.filter(is_active=True, ruolo_trainer=True)
-    contesto = {"pagina": pagina_storico(request, request.user), "trainer": trainer}
+    contesto = {**contesto_storico(request.user), "trainer": trainer}
     return render(request, "attivita/elenco.html", contesto)
 
 
@@ -132,20 +140,21 @@ def _conclusa(request, pk):
     )
 
 
-def contesto_dettaglio(attivita):
+def contesto_dettaglio(attivita, chi_guarda):
     svolti = list(attivita.svolti.select_related("esercizio"))
     fatti = sorted((s for s in svolti if s.fatto), key=lambda s: s.inizio)
     return {
         "attivita": attivita,
         "fatti": fatti,
         "tempo": tempi.linea_del_tempo(attivita, fatti),
+        "traccia": tracce.per_la_pagina(attivita, chi_guarda),
         "saltati": [s for s in svolti if not s.fatto],
     }
 
 
 @solo_atleta
 def dettaglio(request, pk):
-    contesto = contesto_dettaglio(_conclusa(request, pk))
+    contesto = contesto_dettaglio(_conclusa(request, pk), request.user)
     correzione = request.session.get("tempi")
     if correzione and correzione["attivita"] == pk and correzione["mostra"]:
         contesto["tempi_corretti"] = True

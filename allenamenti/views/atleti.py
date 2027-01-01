@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 from ..forms import AtletaForm
 from ..models import Scheda
 from ..permessi import solo_atleta, solo_trainer
-from .attivita import contesto_dettaglio, pagina_storico
+from .attivita import contesto_dettaglio, contesto_storico
 
 
 def con_schede(trainer):
@@ -54,7 +54,7 @@ def rispondi(request, pk):
 def storico(request, pk):
     """Quello che ha fatto un atleta seguito, in sola lettura."""
     atleta = get_object_or_404(request.user.atleti_attivi(), pk=pk)
-    contesto = {"atleta": atleta, "pagina": pagina_storico(request, atleta)}
+    contesto = {"atleta": atleta, **contesto_storico(atleta)}
     return render(request, "attivita/elenco.html", contesto)
 
 
@@ -62,7 +62,7 @@ def storico(request, pk):
 def attivita(request, pk, attivita_pk):
     atleta = get_object_or_404(request.user.atleti_attivi(), pk=pk)
     conclusa = get_object_or_404(atleta.attivita.concluse().select_related("tipo"), pk=attivita_pk)
-    contesto = {"atleta": atleta, **contesto_dettaglio(conclusa)}
+    contesto = {"atleta": atleta, **contesto_dettaglio(conclusa, request.user)}
     return render(request, "attivita/dettaglio.html", contesto)
 
 
